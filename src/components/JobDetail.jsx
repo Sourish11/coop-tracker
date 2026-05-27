@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import ResumeEditor from "./ResumeEditor";
+import ResumeDiffEditor from "./ResumeDiffEditor";
 import PdfResumePane from "./PdfResumePane";
 import { callOllama, callDigestModel } from "../lib/ollama";
 import { generateJobResume, regenerateItemBullets } from "../lib/resumeAI";
@@ -823,64 +824,15 @@ Output only the message text (no quotation marks, no labels).`);
 
         {/* Tailored Resume Tab */}
         {activeTab === "resume" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {!hasResumeData(resumeData) && (
-              <div style={{ padding: "12px 16px", borderRadius: 8, background: "var(--yellow)11", border: "1px solid var(--yellow)33", color: "var(--yellow)", fontSize: 13 }}>
-                ⚠ Set up your structured resume first (sidebar → My Resume) — add experiences, projects, and skills so the AI can tailor a resume.
-              </div>
-            )}
-
-            {!jobResume && hasResumeData(resumeData) && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: 4 }}>Tailored Resume</div>
-                    <div style={{ color: "var(--text2)", fontSize: 13 }}>
-                      AI picks the most relevant experiences and projects from your database, rewrites bullets to match {job.company}, and gives you a fully editable resume
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn-primary"
-                    onClick={handleGenerateResume}
-                    disabled={isGenerating("jobResume")}
-                  >
-                    {isGenerating("jobResume") ? <><span className="spinner" /> Generating…</> : "⚡ Generate Tailored Resume"}
-                  </button>
-                </div>
-                <div style={{
-                  border: "1px dashed var(--border)", borderRadius: 10,
-                  padding: "60px 40px", textAlign: "center", color: "var(--text3)",
-                }}>
-                  {isGenerating("jobResume") ? (
-                    <div>
-                      <div style={{ marginBottom: 10, fontFamily: "'Space Mono', monospace", fontSize: 13 }}>
-                        <span className="spinner" style={{ marginRight: 8 }} />
-                        {resumeProgress || "Starting…"}
-                      </div>
-                      <div style={{ fontSize: 12, color: "var(--text3)", fontFamily: "'Space Mono', monospace" }}>
-                        Running a 4-stage AI pipeline — this takes 30–90s with a local model.
-                      </div>
-                    </div>
-                  ) : (
-                    `Click "Generate" to build a complete resume tailored for ${job.role} at ${job.company}.`
-                  )}
-                </div>
-              </div>
-            )}
-
-            {jobResume && (
-              <PdfResumePane
-                job={job}
-                jobResume={jobResume}
-                resumeData={resumeData}
-                onChange={onSaveJobResume}
-                onRegenerate={handleGenerateResume}
-                isGenerating={isGenerating("jobResume")}
-                onRegenerateItem={handleRegenerateItem}
-                regeneratingItemId={regeneratingItemId}
-              />
-            )}
-          </div>
+          <ResumeDiffEditor
+            job={job}
+            jobResume={jobResume}
+            resumeData={resumeData}
+            onChange={onSaveJobResume}
+            onRegenerate={handleGenerateResume}
+            addCorrectionPair={addCorrectionPair}
+            isGenerating={isGenerating("jobResume")}
+          />
         )}
 
         {/* Cover Letter Tab */}
