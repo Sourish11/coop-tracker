@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { extractResumeSkills, scoreJobMatch, suggestKeywordsFromResume } from '../lib/scoutMatch';
 import {
   getStatus, getJobs, updateJob, triggerScan,
   getCompanies, addCompany, toggleCompany, deleteCompany,
@@ -231,6 +232,17 @@ export default function Scout({ applications, onScoutAdd, resumeData }) {
   const [keywordError, setKeywordError] = useState('');
   const [suggestions, setSuggestions] = useState([]);
 
+  const resumeSkills = useMemo(() => extractResumeSkills(resumeData), [resumeData]);
+
+  const scoredJobs = useMemo(() => {
+    if (!jobs?.length || !resumeSkills.size) return [];
+    return [...jobs]
+      .map((j) => ({ ...j, _matchScore: scoreJobMatch(j, resumeSkills) }))
+      .filter((j) => j._matchScore > 0)
+      .sort((a, b) => b._matchScore - a._matchScore)
+      .slice(0, 5);
+  }, [jobs, resumeSkills]);
+
   // eslint-disable-next-line react-hooks/set-state-in-effect
   const loadStatus = useCallback(async () => {
     try {
@@ -251,12 +263,21 @@ export default function Scout({ applications, onScoutAdd, resumeData }) {
 
   const loadSettings = useCallback(async () => {
     try {
-      const [c, k] = await Promise.all([getCompanies(), getKeywords()]);
+      const [c, kws] = await Promise.all([getCompanies(), getKeywords()]);
       setCompanies(c); // eslint-disable-line react-hooks/set-state-in-effect
-      setKeywords(k);  // eslint-disable-line react-hooks/set-state-in-effect
-      setSuggestions(suggestKeywords(applications, k)); // eslint-disable-line react-hooks/set-state-in-effect
+      setKeywords(kws);  // eslint-disable-line react-hooks/set-state-in-effect
+      setSuggestions(suggestKeywords(applications, kws)); // eslint-disable-line react-hooks/set-state-in-effect
+      if (kws.length === 0 && resumeData) {
+        const resumeSuggestions = suggestKeywordsFromResume(resumeData, kws);
+        for (const term of resumeSuggestions.slice(0, 8)) {
+          try {
+            const k = await addKeyword(term);
+            setKeywords(prev => [...prev, k].sort((a, b) => a.term.localeCompare(b.term))); // eslint-disable-line react-hooks/set-state-in-effect
+          } catch (_e) { /* keyword already exists or server offline */ }
+        }
+      }
     } catch (_e) { /* server offline */ }
-  }, [applications]);
+  }, [applications, resumeData]);
 
   useEffect(() => { loadStatus(); loadJobs(); }, [loadStatus, loadJobs]);
   useEffect(() => { if (tab === 'settings') loadSettings(); }, [tab, loadSettings]);
@@ -481,6 +502,41 @@ export default function Scout({ applications, onScoutAdd, resumeData }) {
               {feedFilter === 'new'
                 ? 'No new jobs found yet. Click "Scan Now" to search.'
                 : `No ${feedFilter} jobs.`}
+            </div>
+          )}
+
+          {scoredJobs.length > 0 && (
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 11, color: "var(--text3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>
+                Suggested for you
+              </div>
+              {scoredJobs.map((job) => (
+                <div key={job.id || job.title} style={{
+                  border: "1px solid var(--accent)33", borderRadius: 7, padding: "10px 14px",
+                  marginBottom: 6, background: "var(--bg2)", display: "flex", alignItems: "center", gap: 12,
+                }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{job.role || job.title}</div>
+                    <div style={{ fontSize: 12, color: "var(--text2)" }}>{job.company || job.company_name}</div>
+                  </div>
+                  <div style={{
+                    fontSize: 11, fontWeight: 700, fontFamily: "var(--font-mono)",
+                    color: job._matchScore >= 60 ? "var(--green)" : job._matchScore >= 30 ? "var(--yellow)" : "var(--text3)",
+                  }}>
+                    {job._matchScore}% match
+                  </div>
+                  <button
+                    onClick={() => onScoutAdd(job)}
+                    style={{
+                      background: "var(--accent)", color: "#fff", border: "none", borderRadius: 4,
+                      padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer",
+                      fontFamily: "var(--font-sans)",
+                    }}
+                  >
+                    Add
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 
