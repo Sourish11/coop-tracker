@@ -128,7 +128,7 @@ export default function JobDetail({
   onDelete,
   onBack,
 }) {
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("info");
   // generating is a Set of keys currently being generated
   const [generating, setGenerating] = useState(new Set());
   const [notes, setNotes] = useState(job.notes || "");
@@ -391,23 +391,21 @@ Output only the message text (no quotation marks, no labels).`);
 
   const copy = (text) => navigator.clipboard.writeText(text);
 
-  const tabs = ["overview", "company", "resume", "cover", "outreach", "notes"];
-  const tabLabel = (t) => ({
-    overview: "Overview",
-    company: "Company",
-    resume: "Tailored Resume",
-    cover: "Cover Letter",
-    outreach: "Outreach",
-    notes: "Notes",
-  })[t];
+  const STEPS = [
+    { key: "info",     label: "Job Info" },
+    { key: "research", label: "Research" },
+    { key: "resume",   label: "Resume" },
+    { key: "cover",    label: "Cover Letter" },
+    { key: "apply",    label: "Apply" },
+  ];
 
-  const hasDot = (t) => ({
-    overview: !!job.descriptionDigest,
-    resume: !!jobResume,
-    cover: !!job.coverLetter,
-    company: !!job.companyResearch,
-    outreach: !!(job.coldEmail || job.linkedinDM || job.hiringTeam?.length),
-  })[t];
+  const stepDone = {
+    info:     true,
+    research: !!(job.companyResearch || job.descriptionDigest),
+    resume:   !!jobResume,
+    cover:    !!job.coverLetter,
+    apply:    ["applied","phone_screen","interview","offer","rejected","withdrawn"].includes(job.status),
+  };
 
   const logoAreaStyle = {
     position: "relative", width: 44, height: 44, borderRadius: 10, flexShrink: 0,
@@ -417,145 +415,166 @@ Output only the message text (no quotation marks, no labels).`);
   };
 
   return (
-    <div>
-      {/* Scout review banner */}
-      {job.source === "scout" && !job.reviewed && (
+    <>
+      {/* Breadcrumb — fixed below topnav */}
+      <div className="breadcrumb-row">
+        <a href="#" onClick={(e) => { e.preventDefault(); onBack(); }}>Applications</a>
+        <span>/</span>
+        <span className="breadcrumb-current">{job.role || "Job"} · {job.company || ""}</span>
+      </div>
+
+      {/* Detail layout — offset for topnav (48px) + breadcrumb (36px) */}
+      <div style={{ display: "flex", height: "calc(100vh - 84px)", marginTop: 84 }}>
+
+        {/* Checklist sidebar */}
         <div style={{
-          display: "flex", alignItems: "center", gap: "12px",
-          padding: "10px 20px",
-          background: "rgba(255,214,10,0.08)",
-          borderBottom: "1px solid rgba(255,214,10,0.2)",
-          fontFamily: "var(--font-mono)", fontSize: "13px",
+          width: 148, flexShrink: 0, background: "#0a0a0d", borderRight: "1px solid var(--border)",
+          padding: "20px 10px", display: "flex", flexDirection: "column", gap: 4,
         }}>
-          <span style={{ color: "var(--accent)" }}>◉ Scouted</span>
-          <span style={{ color: "var(--fg2)", flex: 1 }}>
-            This job was added by Scout. Review the details, then mark it as ready to track.
-          </span>
-          <button
-            onClick={() => onUpdate({ reviewed: true })}
-            style={{
-              padding: "5px 14px",
-              background: "var(--accent)", color: "#000",
-              border: "none", borderRadius: "4px",
-              fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            Mark Reviewed ✓
-          </button>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="page-header" style={{ flexWrap: "wrap", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
-          <button className="btn btn-ghost btn-sm" onClick={onBack}>← Back</button>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-
-            {/* Logo — click / drag / paste to upload */}
-            <div
-              style={logoAreaStyle}
-              tabIndex={0}
-              title="Click, drag, or paste an image to set company icon"
-              onClick={() => logoInputRef.current.click()}
-              onDragOver={(e) => { e.preventDefault(); setLogoDropActive(true); }}
-              onDragLeave={() => setLogoDropActive(false)}
-              onDrop={handleLogoDrop}
-              onPaste={handleLogoPaste}
-            >
-              {job.logoUrl ? (
-                <img
-                  src={job.logoUrl}
-                  alt={job.company}
-                  style={{ width: "100%", height: "100%", borderRadius: 10, objectFit: "contain", background: "#fff", display: "block" }}
-                  onError={(e) => { e.currentTarget.style.display = "none"; }}
-                />
-              ) : (
-                <div style={{
-                  width: "100%", height: "100%", borderRadius: 10,
-                  background: "var(--bg3)", display: "flex",
-                  alignItems: "center", justifyContent: "center", fontSize: 18,
-                }}>
-                  {job.company?.[0]?.toUpperCase() || "?"}
-                </div>
-              )}
-              {/* Upload overlay on hover */}
-              <div style={{
-                position: "absolute", inset: 0, borderRadius: 10,
-                background: "rgba(0,0,0,0.55)", display: "flex",
-                alignItems: "center", justifyContent: "center",
-                fontSize: 10, color: "#fff", fontFamily: "'Space Mono', monospace",
-                opacity: 0, transition: "opacity 0.15s",
-              }}
-                onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
-                onMouseLeave={(e) => e.currentTarget.style.opacity = 0}
+          {STEPS.map((s) => {
+            const isCurrent = activeTab === s.key;
+            const isDone = stepDone[s.key];
+            return (
+              <button
+                key={s.key}
+                onClick={() => setActiveTab(s.key)}
+                style={{
+                  background: isCurrent ? "var(--bg3)" : "transparent",
+                  border: isCurrent ? "1px solid var(--border2)" : "1px solid transparent",
+                  borderRadius: 6, padding: "7px 10px",
+                  cursor: "pointer", textAlign: "left", width: "100%",
+                  display: "flex", alignItems: "center", gap: 8,
+                  color: isCurrent ? "var(--accent)" : isDone ? "var(--green)" : "var(--text3)",
+                  fontSize: 12, fontWeight: isCurrent ? 600 : 400,
+                  fontFamily: "var(--font-sans)",
+                }}
               >
-                upload
+                <span style={{ fontSize: 10, fontFamily: "var(--font-mono)", flexShrink: 0 }}>
+                  {isDone && !isCurrent ? "✓" : isCurrent ? "→" : "○"}
+                </span>
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Content pane */}
+        <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
+
+          {/* Scout review banner */}
+          {job.source === "scout" && !job.reviewed && (
+            <div style={{
+              display: "flex", alignItems: "center", gap: "12px",
+              padding: "10px 20px",
+              marginBottom: 16,
+              background: "rgba(255,214,10,0.08)",
+              border: "1px solid rgba(255,214,10,0.2)",
+              borderRadius: 8,
+              fontFamily: "var(--font-mono)", fontSize: "13px",
+            }}>
+              <span style={{ color: "var(--accent)" }}>◉ Scouted</span>
+              <span style={{ color: "var(--fg2)", flex: 1 }}>
+                This job was added by Scout. Review the details, then mark it as ready to track.
+              </span>
+              <button
+                onClick={() => onUpdate({ reviewed: true })}
+                style={{
+                  padding: "5px 14px",
+                  background: "var(--accent)", color: "#000",
+                  border: "none", borderRadius: "4px",
+                  fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Mark Reviewed ✓
+              </button>
+            </div>
+          )}
+
+          {/* Header */}
+          <div className="page-header" style={{ flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+
+              {/* Logo — click / drag / paste to upload */}
+              <div
+                style={logoAreaStyle}
+                tabIndex={0}
+                title="Click, drag, or paste an image to set company icon"
+                onClick={() => logoInputRef.current.click()}
+                onDragOver={(e) => { e.preventDefault(); setLogoDropActive(true); }}
+                onDragLeave={() => setLogoDropActive(false)}
+                onDrop={handleLogoDrop}
+                onPaste={handleLogoPaste}
+              >
+                {job.logoUrl ? (
+                  <img
+                    src={job.logoUrl}
+                    alt={job.company}
+                    style={{ width: "100%", height: "100%", borderRadius: 10, objectFit: "contain", background: "#fff", display: "block" }}
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                ) : (
+                  <div style={{
+                    width: "100%", height: "100%", borderRadius: 10,
+                    background: "var(--bg3)", display: "flex",
+                    alignItems: "center", justifyContent: "center", fontSize: 18,
+                  }}>
+                    {job.company?.[0]?.toUpperCase() || "?"}
+                  </div>
+                )}
+                {/* Upload overlay on hover */}
+                <div style={{
+                  position: "absolute", inset: 0, borderRadius: 10,
+                  background: "rgba(0,0,0,0.55)", display: "flex",
+                  alignItems: "center", justifyContent: "center",
+                  fontSize: 10, color: "#fff", fontFamily: "'Space Mono', monospace",
+                  opacity: 0, transition: "opacity 0.15s",
+                }}
+                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
+                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0}
+                >
+                  upload
+                </div>
+              </div>
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={handleLogoInputChange}
+              />
+
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <div className="page-title" style={{ fontSize: 22 }}>{job.role}</div>
+                  <span className={`status-badge status-${job.status}`}>
+                    {STATUSES.find((s) => s.key === job.status)?.label}
+                  </span>
+                </div>
+                <div className="page-subtitle">{job.company}{job.location ? ` · ${job.location}` : ""}</div>
               </div>
             </div>
-            <input
-              ref={logoInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: "none" }}
-              onChange={handleLogoInputChange}
-            />
-
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <div className="page-title" style={{ fontSize: 22 }}>{job.role}</div>
-                <span className={`status-badge status-${job.status}`}>
-                  {STATUSES.find((s) => s.key === job.status)?.label}
-                </span>
-              </div>
-              <div className="page-subtitle">{job.company}{job.location ? ` · ${job.location}` : ""}</div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {job.url && (
+                <a href={job.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+                  View Posting ↗
+                </a>
+              )}
+              <select
+                className="select"
+                style={{ width: "auto", paddingRight: 32, fontSize: 13 }}
+                value={job.status}
+                onChange={(e) => onUpdate({ status: e.target.value })}
+              >
+                {STATUSES.map((s) => (
+                  <option key={s.key} value={s.key}>{s.label}</option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          {job.url && (
-            <a href={job.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
-              View Posting ↗
-            </a>
-          )}
-          <select
-            className="select"
-            style={{ width: "auto", paddingRight: 32, fontSize: 13 }}
-            value={job.status}
-            onChange={(e) => onUpdate({ status: e.target.value })}
-          >
-            {STATUSES.map((s) => (
-              <option key={s.key} value={s.key}>{s.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <div style={{ display: "flex", gap: 0, borderBottom: "1px solid var(--border)", padding: "0 40px", overflowX: "auto" }}>
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              padding: "12px 16px", background: "none", border: "none",
-              borderBottom: activeTab === tab ? "2px solid var(--accent)" : "2px solid transparent",
-              color: activeTab === tab ? "var(--text)" : "var(--text2)",
-              fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 13,
-              cursor: "pointer", textTransform: "capitalize", letterSpacing: "0.3px",
-              transition: "color 0.15s", whiteSpace: "nowrap",
-            }}
-          >
-            {tabLabel(tab)}
-            {hasDot(tab) && <span style={{ marginLeft: 6, width: 6, height: 6, borderRadius: "50%", background: "var(--green)", display: "inline-block" }} />}
-          </button>
-        ))}
-      </div>
-
-      <div className="section" style={{ maxWidth: (activeTab === "resume" && jobResume) || (activeTab === "cover" && job.coverLetter) ? "none" : 800 }}>
-
-        {/* Overview Tab */}
-        {activeTab === "overview" && (
+          {/* Job Info Tab (was: Overview) */}
+          {activeTab === "info" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
             {/* Description digest — AI summary */}
@@ -768,8 +787,8 @@ Output only the message text (no quotation marks, no labels).`);
           </div>
         )}
 
-        {/* Company Tab */}
-        {activeTab === "company" && (
+        {/* Research Tab (was: Company) */}
+        {activeTab === "research" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
@@ -930,8 +949,8 @@ Output only the message text (no quotation marks, no labels).`);
           </div>
         )}
 
-        {/* Outreach Tab */}
-        {activeTab === "outreach" && (
+        {/* Apply Tab (merged: Outreach + Notes) */}
+        {activeTab === "apply" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
 
             {/* Hiring team from Handshake DOM */}
@@ -1102,39 +1121,38 @@ Output only the message text (no quotation marks, no labels).`);
                 </div>
               )}
             </div>
-          </div>
-        )}
 
-        {/* Notes Tab */}
-        {activeTab === "notes" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ fontWeight: 700 }}>Notes</div>
-            <textarea
-              className="textarea"
-              style={{ minHeight: 200 }}
-              placeholder="Recruiter name, interview notes, salary range, things to mention..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              onBlur={() => onUpdate({ notes })}
-            />
-            <div style={{ fontSize: 12, color: "var(--text3)" }}>Auto-saved on blur</div>
+            {/* Notes (merged into Apply) */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
+              <div style={{ fontWeight: 700 }}>Notes</div>
+              <textarea
+                className="textarea"
+                style={{ minHeight: 200 }}
+                placeholder="Recruiter name, interview notes, salary range, things to mention..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                onBlur={() => onUpdate({ notes })}
+              />
+              <div style={{ fontSize: 12, color: "var(--text3)" }}>Auto-saved on blur</div>
 
-            <div style={{ marginTop: 24, paddingTop: 24, borderTop: "1px solid var(--border)" }}>
-              {!confirmDelete ? (
-                <button className="btn btn-danger btn-sm" onClick={() => setConfirmDelete(true)}>
-                  Delete application
-                </button>
-              ) : (
-                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <span style={{ color: "var(--text2)", fontSize: 13 }}>Are you sure?</span>
-                  <button className="btn btn-danger btn-sm" onClick={onDelete}>Yes, delete</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                </div>
-              )}
+              <div style={{ marginTop: 24, paddingTop: 24, borderTop: "1px solid var(--border)" }}>
+                {!confirmDelete ? (
+                  <button className="btn btn-danger btn-sm" onClick={() => setConfirmDelete(true)}>
+                    Delete application
+                  </button>
+                ) : (
+                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <span style={{ color: "var(--text2)", fontSize: 13 }}>Are you sure?</span>
+                    <button className="btn btn-danger btn-sm" onClick={onDelete}>Yes, delete</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
