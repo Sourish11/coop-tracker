@@ -34,9 +34,19 @@ export default function AddJob({ onAdd, onCancel, prefilled }) {
     setParsing(true);
     setParseError("");
     try {
-      const prompt = `Parse this job posting and return ONLY valid JSON, no commentary, no markdown fences:
+      const prompt = `Extract structured job data from the following job description text. Return ONLY valid JSON — no prose, no markdown, no code fences.
+
+Required JSON shape:
 {
-  "requirements": ["req1", ...],
+  "role": "exact job title from the posting",
+  "company": "company name",
+  "location": "city, state/country or 'Remote' or 'Hybrid'",
+  "jobType": "full-time | part-time | co-op | internship | contract",
+  "deadline": "YYYY-MM-DD or null if not mentioned",
+  "requiredSkills": ["skill1", "skill2"],
+  "preferredSkills": ["skill3", "skill4"],
+  "requirements": ["requirement sentence 1", "requirement sentence 2"],
+  "description": "2-4 sentence summary of what the role involves",
   "skillClusters": {
     "Networking": [],
     "Security": [],
@@ -60,6 +70,15 @@ export default function AddJob({ onAdd, onCancel, prefilled }) {
   "timeline": "...",
   "website": "..."
 }
+
+Rules:
+- "role" must be the exact job title, not paraphrased
+- "requiredSkills" are explicitly marked as required or must-have
+- "preferredSkills" are marked as preferred, nice-to-have, or bonus
+- If a skill is not explicitly categorized, put it in "requiredSkills"
+- "deadline" must be in YYYY-MM-DD format or null
+- "jobType" must be one of the exact values listed above
+- Do not include any text outside the JSON object
 
 requirements: Hard qualifications only — education level, minimum years of experience, required certifications, mandatory degree fields. For skills listed as "preferred", "nice to have", or "a plus", prefix with "Preferred: ". Do NOT include work authorization, GPA, or compensation here.
 
@@ -87,7 +106,7 @@ gpa: GPA requirement if mentioned, e.g. "Minimum 3.0 GPA required". Empty string
 timeline: work term / internship date range if mentioned, e.g. "Jan 2026 – Apr 2026". Empty string if not mentioned.
 website: the company's official website URL if inferrable from the company name, otherwise "".
 
-JOB: ${role || "Software role"} at ${company || "a company"}
+Job description:
 ${rawDescription}`;
 
       const raw = await callDigestModel(prompt);
@@ -111,8 +130,24 @@ ${rawDescription}`;
         } catch { /* logo fetch failed */ }
       }
 
+      // Merge requiredSkills + preferredSkills into the flat skills[] array the app model uses
+      const mergedSkills = [
+        ...(Array.isArray(parsed.requiredSkills) ? parsed.requiredSkills : []),
+        ...(Array.isArray(parsed.preferredSkills) ? parsed.preferredSkills : []),
+      ];
+
       setData((prev) => ({
         ...prev,
+        // Basic fields — only overwrite if the AI found a value AND the field is currently empty
+        role: prev.role || parsed.role?.trim() || prev.role,
+        company: prev.company || parsed.company?.trim() || prev.company,
+        location: prev.location || parsed.location?.trim() || prev.location,
+        jobType: prev.jobType || parsed.jobType?.trim() || prev.jobType,
+        deadline: prev.deadline || parsed.deadline?.trim() || prev.deadline,
+        description: prev.description || parsed.description?.trim() || prev.description,
+        // Skills flat array (app model field)
+        skills: mergedSkills.length ? mergedSkills : (prev.skills || []),
+        // Rich intelligence fields
         requirements: parsed.requirements?.length ? parsed.requirements : prev.requirements,
         skillClusters: parsed.skillClusters || prev.skillClusters || EMPTY.skillClusters,
         roleVibe: Array.isArray(parsed.roleVibe) ? parsed.roleVibe : [],
