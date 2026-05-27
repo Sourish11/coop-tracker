@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { pdf } from "@react-pdf/renderer";
 import * as pdfjsLib from "pdfjs-dist";
 import CoverLetterDocument from "../lib/coverLetterPdfDoc";
+import { loadCoverLetterDefaults, saveCoverLetterDefaults, TONES, FOCUSES } from "../lib/coverLetterDefaults";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.mjs",
@@ -30,6 +31,31 @@ function buildFullText(body, profile, job) {
   return parts.join("\n\n");
 }
 
+function parseParagraphs(text) {
+  if (!text) return [];
+  return text
+    .split(/\n\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((text, i) => {
+      const labels = ["Opening", "Body", "Body", "Closing"];
+      return { id: i, label: labels[Math.min(i, labels.length - 1)], text };
+    });
+}
+
+function detectWeakness(text) {
+  const vague = ["various", "many", "several", "experience with", "enjoy working", "passionate about", "I am a"];
+  return vague.some((phrase) => text.toLowerCase().includes(phrase.toLowerCase()));
+}
+
+const tabBtnStyle = (active) => ({
+  padding: "5px 12px", borderRadius: 5, fontSize: 12, fontWeight: 500, cursor: "pointer",
+  fontFamily: "var(--font-sans)",
+  background: active ? "var(--bg3)" : "transparent",
+  border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
+  color: active ? "var(--accent)" : "var(--text3)",
+});
+
 export default function CoverLetterPdfPane({ initialText, profile, job, onTextSave }) {
   const [text, setText] = useState(() => buildFullText(initialText, profile, job));
   const [pdfUrl, setPdfUrl] = useState(null);
@@ -38,6 +64,9 @@ export default function CoverLetterPdfPane({ initialText, profile, job, onTextSa
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [splitPct, setSplitPct] = useState(28);
+  const [clDefaults, setClDefaults] = useState(loadCoverLetterDefaults);
+  const [paragraphReview, setParagraphReview] = useState(false);
+  const [rewritingParaId, setRewritingParaId] = useState(null);
 
   const debounceRef = useRef(null);
   const prevUrlRef = useRef(null);
@@ -46,6 +75,39 @@ export default function CoverLetterPdfPane({ initialText, profile, job, onTextSa
   const previewRef = useRef(null);
   const splitContainerRef = useRef(null);
   const dragging = useRef(false);
+
+  const updateDefault = (key, val) => {
+    const next = { ...clDefaults, [key]: val };
+    setClDefaults(next);
+    saveCoverLetterDefaults(next);
+  };
+
+  const rewriteParagraph = async (para) => {
+    setRewritingParaId(para.id);
+    const prompt = `Rewrite only this paragraph of a cover letter. Return only the rewritten paragraph — no intro, no explanation, no quotes.
+
+Tone: ${clDefaults.tone}
+Focus: ${clDefaults.focus}
+Job: ${job.role} at ${job.company}
+Current paragraph (${para.label}):
+${para.text}`;
+    try {
+      const { callOllama } = await import("../lib/ollama");
+      const base = localStorage.getItem("coop_ollama_base") || "http://localhost:11434";
+      const model = localStorage.getItem("coop_ollama_model") || "deepseek-r1:latest";
+      const result = await callOllama(base, model, prompt);
+      const rewritten = result.trim();
+      setText((prev) => {
+        const paras = parseParagraphs(prev || job.coverLetter);
+        paras[para.id] = { ...paras[para.id], text: rewritten };
+        return paras.map((p) => p.text).join("\n\n");
+      });
+    } catch (e) {
+      console.error("Paragraph rewrite failed:", e);
+    } finally {
+      setRewritingParaId(null);
+    }
+  };
 
   // --- Drag-to-resize divider ---
   const onDividerMouseDown = useCallback((e) => {
@@ -161,31 +223,125 @@ export default function CoverLetterPdfPane({ initialText, profile, job, onTextSa
         </button>
       </div>
 
+      {/* Intent pickers */}
+      <div style={{ padding: "14px 16px 0", background: "var(--bg2)", borderBottom: "1px solid var(--border)" }}>
+        {/* Tone row */}
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: 11, color: "var(--text3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Tone</div>
+          <div style={{ display: "flex", gap: 6 }}>
+            {TONES.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => updateDefault("tone", t.key)}
+                style={{
+                  padding: "5px 12px", borderRadius: 5, fontSize: 12, fontWeight: 500, cursor: "pointer",
+                  fontFamily: "var(--font-sans)",
+                  background: clDefaults.tone === t.key ? "var(--bg3)" : "transparent",
+                  border: `1px solid ${clDefaults.tone === t.key ? "var(--accent)" : "var(--border)"}`,
+                  color: clDefaults.tone === t.key ? "var(--accent)" : "var(--text3)",
+                }}
+              >{t.label}</button>
+            ))}
+          </div>
+        </div>
+        {/* Focus row */}
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 11, color: "var(--text3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>Focus</div>
+          <div style={{ display: "flex", gap: 6 }}>
+            {FOCUSES.map((f) => (
+              <button
+                key={f.key}
+                onClick={() => updateDefault("focus", f.key)}
+                style={{
+                  padding: "5px 12px", borderRadius: 5, fontSize: 12, fontWeight: 500, cursor: "pointer",
+                  fontFamily: "var(--font-sans)",
+                  background: clDefaults.focus === f.key ? "var(--bg3)" : "transparent",
+                  border: `1px solid ${clDefaults.focus === f.key ? "var(--accent)" : "var(--border)"}`,
+                  color: clDefaults.focus === f.key ? "var(--accent)" : "var(--text3)",
+                }}
+              >{f.label}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Split pane */}
       <div
         ref={splitContainerRef}
-        style={{ display: "flex", height: "calc(100vh - 260px)", minHeight: 580 }}
+        style={{ display: "flex", height: "calc(100vh - 320px)", minHeight: 540 }}
       >
-        {/* Left: editable textarea */}
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          spellCheck={false}
-          style={{
-            width: `${splitPct}%`,
-            height: "100%",
-            resize: "none",
-            border: "none",
-            padding: "20px",
-            background: "var(--bg1)",
-            color: "var(--text)",
-            fontFamily: "'Space Mono', monospace",
-            fontSize: 13,
-            lineHeight: 1.8,
-            outline: "none",
-            flexShrink: 0,
-          }}
-        />
+        {/* Left: editor panel */}
+        <div style={{ width: `${splitPct}%`, display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden" }}>
+          {/* Tab toggle */}
+          {job.coverLetter && (
+            <div style={{ padding: "10px 12px 8px", borderBottom: "1px solid var(--border)", background: "var(--bg2)", display: "flex", gap: 8, flexShrink: 0 }}>
+              <button
+                onClick={() => setParagraphReview(false)}
+                style={tabBtnStyle(!paragraphReview)}
+              >Full Editor</button>
+              <button
+                onClick={() => setParagraphReview(true)}
+                style={tabBtnStyle(paragraphReview)}
+              >Paragraph Review</button>
+            </div>
+          )}
+
+          {paragraphReview ? (
+            <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
+              {parseParagraphs(text || job.coverLetter).map((para) => {
+                const weak = detectWeakness(para.text);
+                const isRewriting = rewritingParaId === para.id;
+                return (
+                  <div key={para.id} style={{
+                    border: `1px solid ${weak ? "var(--yellow)" : "var(--green)"}33`,
+                    borderRadius: 7, overflow: "hidden", marginBottom: 10,
+                    background: weak ? "#2e2a1a" : "#1a2e1a",
+                  }}>
+                    <div style={{ padding: "7px 12px", borderBottom: `1px solid ${weak ? "var(--yellow)" : "var(--green)"}33`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: weak ? "var(--yellow)" : "var(--green)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                        {para.label} {weak ? "— too vague ⚠" : "✓"}
+                      </span>
+                      <button
+                        onClick={() => rewriteParagraph(para)}
+                        disabled={isRewriting}
+                        style={{
+                          background: "var(--bg)", color: "var(--accent)",
+                          border: "1px solid var(--accent)44", borderRadius: 4,
+                          padding: "3px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer",
+                          fontFamily: "var(--font-sans)",
+                        }}
+                      >
+                        {isRewriting ? "Rewriting…" : "⟳ Rewrite"}
+                      </button>
+                    </div>
+                    <div style={{ padding: "10px 12px", fontSize: 13, color: "var(--text2)", lineHeight: 1.6 }}>
+                      {para.text}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              spellCheck={false}
+              style={{
+                flex: 1,
+                width: "100%",
+                resize: "none",
+                border: "none",
+                padding: "20px",
+                background: "var(--bg1)",
+                color: "var(--text)",
+                fontFamily: "'Space Mono', monospace",
+                fontSize: 13,
+                lineHeight: 1.8,
+                outline: "none",
+              }}
+            />
+          )}
+        </div>
 
         {/* Draggable divider */}
         <div

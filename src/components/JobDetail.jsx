@@ -8,6 +8,7 @@ import { generateJobResume, regenerateItemBullets } from "../lib/resumeAI";
 import { generateCoverLetter } from "../lib/coverLetterAI";
 import CoverLetterPdfPane from "./CoverLetterPdfPane";
 import { hasResumeData } from "../lib/resumeData";
+import { loadCoverLetterDefaults } from "../lib/coverLetterDefaults";
 
 const DIGEST_MODEL_KEY = "coop_digest_model";
 const DEFAULT_DIGEST_MODEL = "qwen2.5:latest";
@@ -252,7 +253,8 @@ export default function JobDetail({
         resumeData,
         jobResume || null,
         job,
-        (msg) => setCoverLetterProgress(msg)
+        (msg) => setCoverLetterProgress(msg),
+        loadCoverLetterDefaults()
       );
       onUpdate({ coverLetter: letter, coverLetterScore: score, coverLetterPasses: passes });
       setCoverLetterProgress(

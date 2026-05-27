@@ -174,7 +174,7 @@ ${companySection}`;
 
 // --- Generation prompt ---
 
-function buildGenerationPrompt(resumeContext, job, jdEnrichment, bestHook, topStories) {
+function buildGenerationPrompt(resumeContext, job, jdEnrichment, bestHook, topStories, tone = "confident", focus = "projects") {
   const skills = job.skills?.length
     ? job.skills.join(", ")
     : Object.values(job.skillClusters || {}).flat().join(", ") || "N/A";
@@ -296,7 +296,10 @@ ABSOLUTE RULES — violating any of these is disqualifying:
 - Every claim must trace to something explicitly stated in the resume — do not infer or extrapolate
 - Do NOT restate resume bullets verbatim — tell the story behind them
 - Write entirely in English
-- Output the letter body only — no preamble, no "Here is the cover letter:", no meta-commentary`;
+- Output the letter body only — no preamble, no "Here is the cover letter:", no meta-commentary
+
+Tone instruction: Write in a ${tone} tone — ${tone === "confident" ? "assertive, direct, no hedging" : tone === "casual" ? "conversational and warm, not overly formal" : "professional and structured"}.
+Focus instruction: Emphasize the candidate's ${focus === "projects" ? "personal and side projects above work experience where relevant" : focus === "skills" ? "specific technical skills and tools matching the job" : "career journey, motivations, and why this role fits their path"}.`;
 }
 
 // --- Scoring prompt ---
@@ -430,7 +433,8 @@ function parseScoreResult(raw) {
 
 // --- Main export ---
 
-export async function generateCoverLetter(resumeData, jobResumeData, job, onProgress) {
+export async function generateCoverLetter(resumeData, jobResumeData, job, onProgress, clDefaults = {}) {
+  const { tone = "confident", focus = "projects" } = clDefaults;
   // Resume context for generation/refinement prompts — prefer tailored job resume if available
   const resumeContext = resumeDataToText(jobResumeData || resumeData);
 
@@ -480,7 +484,7 @@ export async function generateCoverLetter(resumeData, jobResumeData, job, onProg
     if (i === 0) {
       onProgress?.("Drafting...");
       draft = cleanLetterOutput(
-        await callOllama(buildGenerationPrompt(resumeContext, job, jdEnrichment, bestHook, topStories))
+        await callOllama(buildGenerationPrompt(resumeContext, job, jdEnrichment, bestHook, topStories, tone, focus))
       );
     } else {
       onProgress?.(`Refining (score: ${score}/10)...`);
