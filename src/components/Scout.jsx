@@ -507,7 +507,7 @@ export default function Scout({ applications, onScoutAdd, resumeData }) {
 
           {scoredJobs.length > 0 && (
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 11, color: "var(--text3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>
+              <div style={{ fontSize: 11, color: "var(--fg3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10 }}>
                 Suggested for you
               </div>
               {scoredJobs.map((job) => (
@@ -517,16 +517,16 @@ export default function Scout({ applications, onScoutAdd, resumeData }) {
                 }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{job.role || job.title}</div>
-                    <div style={{ fontSize: 12, color: "var(--text2)" }}>{job.company || job.company_name}</div>
+                    <div style={{ fontSize: 12, color: "var(--fg2)" }}>{job.company || job.company_name}</div>
                   </div>
                   <div style={{
                     fontSize: 11, fontWeight: 700, fontFamily: "var(--font-mono)",
-                    color: job._matchScore >= 60 ? "var(--green)" : job._matchScore >= 30 ? "var(--yellow)" : "var(--text3)",
+                    color: job._matchScore >= 60 ? "var(--green)" : job._matchScore >= 30 ? "var(--yellow)" : "var(--fg3)",
                   }}>
                     {job._matchScore}% match
                   </div>
                   <button
-                    onClick={() => onScoutAdd(job)}
+                    onClick={() => handleAdd(job)}
                     style={{
                       background: "var(--accent)", color: "#fff", border: "none", borderRadius: 4,
                       padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer",
