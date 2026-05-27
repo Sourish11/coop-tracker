@@ -168,71 +168,57 @@ function AppInner() {
 
   return (
     <div className="app">
-      <nav className="sidebar">
-        <div className="logo">
-          <span className="logo-icon">⚡</span>
-          <span className="logo-text">CoopHunt</span>
-        </div>
-        <div className="nav-links">
-          <NavLink className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} to="/dashboard">
-            <span className="nav-icon">◈</span> Dashboard
+      <nav className="topnav">
+        <NavLink className="topnav-logo" to="/dashboard">CoopHunt</NavLink>
+        <div className="topnav-links">
+          <NavLink className={({ isActive }) => `topnav-item${isActive ? " active" : ""}`} to="/dashboard">
+            Applications
           </NavLink>
-          <NavLink className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} to="/add">
-            <span className="nav-icon">＋</span> Add Job
+          <NavLink className={({ isActive }) => `topnav-item${isActive ? " active" : ""}`} to="/resume">
+            Resume
+            {!hasResume && <span style={{ marginLeft: 6, width: 6, height: 6, borderRadius: "50%", background: "var(--yellow)", display: "inline-block" }} />}
           </NavLink>
-          <NavLink className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} to="/resume">
-            <span className="nav-icon">◎</span> My Resume
-            {!hasResume && <span className="badge">!</span>}
+          <NavLink className={({ isActive }) => `topnav-item${isActive ? " active" : ""}`} to="/scout">
+            Scout
           </NavLink>
-          <NavLink className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} to="/scout">
-            <span className="nav-icon">◉</span> Scout
-          </NavLink>
-          <NavLink className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} to="/settings">
-            <span className="nav-icon">⚙</span> Settings
+          <NavLink className={({ isActive }) => `topnav-item${isActive ? " active" : ""}`} to="/settings">
+            Settings
           </NavLink>
         </div>
-        <div className="sidebar-stats">
-          <div className="stat-pill">
-            <span>{applications.length}</span> total
-          </div>
-          <div className="stat-pill applied">
-            <span>{applications.filter((a) => a.status === "applied").length}</span> applied
-          </div>
-          <div className="stat-pill interview">
-            <span>{applications.filter((a) => ["interview", "offer"].includes(a.status)).length}</span> interviews
-          </div>
-        </div>
+        <button className="topnav-add-btn" onClick={() => navigate("/add")}>+ Add Job</button>
       </nav>
 
-      <main className="main-content">
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={
-            <Dashboard
-              applications={applications}
-              onSelectJob={(id) => navigate(`/detail/${id}`)}
-              onAddJob={() => navigate("/add")}
-              onDeleteJob={(id) => deleteApplication(id)}
-            />
-          } />
-          <Route path="/add" element={
-            <AddJob
-              onAdd={addApplication}
-              onCancel={() => { navigate("/dashboard"); setPrefillData(null); }}
-              prefilled={prefillData}
-            />
-          } />
-          <Route path="/detail/:id" element={<JobDetailRoute />} />
-          <Route path="/resume" element={
-            <ResumeSetup resumeData={resumeData} onChange={setResumeData} />
-          } />
-          <Route path="/scout" element={
-            <Scout applications={applications} onScoutAdd={addScoutJob} />
-          } />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </main>
+      <div className="app-body">
+        <main className="main-content">
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={
+              <Dashboard
+                applications={applications}
+                jobResumes={jobResumes}
+                onSelectJob={(id) => navigate(`/detail/${id}`)}
+                onDeleteJob={(id) => deleteApplication(id)}
+              />
+            } />
+            <Route path="/add" element={
+              <AddJob
+                onAdd={addApplication}
+                onCancel={() => { navigate("/dashboard"); setPrefillData(null); }}
+                prefilled={prefillData}
+              />
+            } />
+            <Route path="/detail/:id" element={<JobDetailRoute />} />
+            <Route path="/resume" element={
+              <ResumeSetup resumeData={resumeData} onChange={setResumeData} />
+            } />
+            <Route path="/scout" element={
+              <Scout applications={applications} onScoutAdd={addScoutJob} resumeData={resumeData} />
+            } />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </main>
+      </div>
     </div>
   );
 }

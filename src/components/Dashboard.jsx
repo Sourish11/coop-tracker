@@ -15,7 +15,7 @@ function timeAgo(iso) {
   return `${days}d ago`;
 }
 
-export default function Dashboard({ applications, onSelectJob, onAddJob, onDeleteJob }) {
+export default function Dashboard({ applications, jobResumes, onSelectJob, onDeleteJob }) {
   const byStatus = STATUSES.reduce((acc, s) => {
     acc[s.key] = applications.filter((a) => a.status === s.key);
     return acc;
@@ -28,7 +28,6 @@ export default function Dashboard({ applications, onSelectJob, onAddJob, onDelet
           <div className="page-title">Applications</div>
           <div className="page-subtitle">{applications.length} jobs tracked · start adding to get rolling</div>
         </div>
-        <button className="btn btn-primary" onClick={onAddJob}>＋ Add Job</button>
       </div>
 
       {applications.length === 0 ? (
@@ -38,7 +37,6 @@ export default function Dashboard({ applications, onSelectJob, onAddJob, onDelet
           <div style={{ color: "var(--text2)", textAlign: "center", maxWidth: 360 }}>
             Paste a job URL and the AI will extract the role details, then help you tailor your resume and write a cover letter.
           </div>
-          <button className="btn btn-primary" onClick={onAddJob} style={{ marginTop: 8 }}>Add your first job</button>
         </div>
       ) : (
         <>
