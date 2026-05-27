@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { BrowserRouter, Routes, Route, NavLink, useNavigate, useParams, Navigate } from "react-router-dom";
 import Dashboard from "./components/Dashboard";
 import AddJob from "./components/AddJob";
@@ -7,6 +7,7 @@ import ResumeSetup from "./components/ResumeSetup";
 import Settings from "./components/Settings";
 import Scout from "./components/Scout";
 import { EMPTY_RESUME, normalizeResumeData, resumeDataToText, hasResumeData } from "./lib/resumeData";
+import { loadCorrectionPairs, addCorrectionPair as appendPair } from "./lib/correctionPairs";
 import { generateJobResume } from "./lib/resumeAI";
 import "./index.css";
 
@@ -61,6 +62,11 @@ function AppInner() {
   const [resumeData, setResumeData] = useState(loadResumeData);
   const [jobResumes, setJobResumes] = useState(loadJobResumes);
   const [generatingResumes, setGeneratingResumes] = useState(new Set());
+  const [correctionPairs, setCorrectionPairs] = useState(loadCorrectionPairs);
+
+  const addCorrectionPair = useCallback((pair) => {
+    setCorrectionPairs((prev) => appendPair(prev, pair));
+  }, []);
 
   useEffect(() => {
     if (prefillData) navigate("/add");
@@ -162,6 +168,7 @@ function AppInner() {
         onUpdate={(updates) => updateApplication(job.id, updates)}
         onDelete={() => deleteApplication(job.id)}
         onBack={() => navigate("/dashboard")}
+        addCorrectionPair={addCorrectionPair}
       />
     );
   }

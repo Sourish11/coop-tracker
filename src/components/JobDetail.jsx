@@ -127,6 +127,7 @@ export default function JobDetail({
   onUpdate,
   onDelete,
   onBack,
+  addCorrectionPair,
 }) {
   const [activeTab, setActiveTab] = useState("info");
   // generating is a Set of keys currently being generated
