@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer";
+import { loadPdfTypography, getPdfMarginValue } from "./pdfTypography";
 
 Font.register({
   family: "Helvetica",
@@ -8,42 +9,58 @@ Font.register({
     { src: "Helvetica-Bold", fontWeight: 700 },
   ],
 });
-
-const s = StyleSheet.create({
-  page: {
-    fontFamily: "Helvetica",
-    fontSize: 11,
-    color: "#1a1a1a",
-    paddingTop: 52,
-    paddingBottom: 52,
-    paddingHorizontal: 64,
-    lineHeight: 1.6,
-  },
-  // First block: first line = name
-  headerName: {
-    fontSize: 17,
-    fontWeight: 700,
-    marginBottom: 3,
-  },
-  // First block: remaining lines = contact info
-  headerContact: {
-    fontSize: 9.5,
-    color: "#555",
-  },
-  divider: {
-    borderBottomWidth: 0.75,
-    borderBottomColor: "#ccc",
-    marginTop: 10,
-    marginBottom: 18,
-  },
-  // Every block after the first
-  para: {
-    marginBottom: 10,
-    textAlign: "justify",
-  },
+Font.register({
+  family: "Times-Roman",
+  fonts: [
+    { src: "Times-Roman" },
+    { src: "Times-Bold", fontWeight: 700 },
+  ],
+});
+Font.register({
+  family: "Courier",
+  fonts: [
+    { src: "Courier" },
+    { src: "Courier-Bold", fontWeight: 700 },
+  ],
 });
 
 export default function CoverLetterDocument({ letterText }) {
+  const typo = loadPdfTypography();
+  const margin = getPdfMarginValue(typo);
+
+  const s = StyleSheet.create({
+    page: {
+      fontFamily: typo.font,
+      fontSize: typo.fontSize,
+      color: "#1a1a1a",
+      paddingTop: margin,
+      paddingBottom: margin,
+      paddingHorizontal: margin + 16,
+      lineHeight: typo.lineSpacing,
+    },
+    // First block: first line = name
+    headerName: {
+      fontSize: typo.fontSize + 2,
+      fontWeight: 700,
+      marginBottom: 3,
+    },
+    // First block: remaining lines = contact info
+    headerContact: {
+      fontSize: typo.fontSize - 1.5,
+      color: "#555",
+    },
+    divider: {
+      borderBottomWidth: 0.75,
+      borderBottomColor: "#ccc",
+      marginTop: 10,
+      marginBottom: 18,
+    },
+    // Every block after the first
+    para: {
+      marginBottom: 10,
+      textAlign: "justify",
+    },
+  });
   const blocks = (letterText || "")
     .split(/\n{2,}/)
     .map((b) => b.trim())

@@ -1,4 +1,8 @@
 import { useState } from "react";
+import {
+  loadPdfTypography, savePdfTypography,
+  PDF_FONTS, PDF_FONT_SIZES, PDF_LINE_SPACINGS, PDF_MARGINS
+} from "../lib/pdfTypography";
 
 const MODEL_KEY = "coop_ollama_model";
 const DIGEST_MODEL_KEY = "coop_digest_model";
@@ -14,6 +18,13 @@ export default function Settings() {
   const [status, setStatus] = useState(null); // null | "testing" | "ok" | "fail"
   const [availableModels, setAvailableModels] = useState([]);
   const [saved, setSaved] = useState(false);
+  const [pdfTypo, setPdfTypo] = useState(loadPdfTypography);
+
+  const updateTypo = (key, val) => {
+    const next = { ...pdfTypo, [key]: val };
+    setPdfTypo(next);
+    savePdfTypography(next);
+  };
 
   const handleSave = () => {
     localStorage.setItem(MODEL_KEY, model.trim());
@@ -152,6 +163,93 @@ export default function Settings() {
               ✗ Could not connect to Ollama at {base}. Make sure Ollama is running (<code style={{ fontFamily: "'Space Mono', monospace" }}>ollama serve</code>).
             </div>
           )}
+        </div>
+      </div>
+
+      <div className="section" style={{ maxWidth: 600, marginTop: 24 }}>
+        {/* Resume Export section */}
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ fontWeight: 700, marginBottom: 16 }}>Resume Export</div>
+
+          {/* Font family */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 8 }}>Font</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {PDF_FONTS.map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => updateTypo("font", f.key)}
+                  style={{
+                    padding: "5px 14px", borderRadius: 5, fontSize: 13, cursor: "pointer",
+                    fontFamily: "var(--font-sans)",
+                    background: pdfTypo.font === f.key ? "var(--bg3)" : "transparent",
+                    border: `1px solid ${pdfTypo.font === f.key ? "var(--accent)" : "var(--border)"}`,
+                    color: pdfTypo.font === f.key ? "var(--accent)" : "var(--text2)",
+                  }}
+                >{f.label}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Font size */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 8 }}>Font size</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {PDF_FONT_SIZES.map((s) => (
+                <button
+                  key={s.key}
+                  onClick={() => updateTypo("fontSize", s.key)}
+                  style={{
+                    padding: "5px 14px", borderRadius: 5, fontSize: 13, cursor: "pointer",
+                    fontFamily: "var(--font-sans)",
+                    background: pdfTypo.fontSize === s.key ? "var(--bg3)" : "transparent",
+                    border: `1px solid ${pdfTypo.fontSize === s.key ? "var(--accent)" : "var(--border)"}`,
+                    color: pdfTypo.fontSize === s.key ? "var(--accent)" : "var(--text2)",
+                  }}
+                >{s.label}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Line spacing */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 8 }}>Line spacing</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {PDF_LINE_SPACINGS.map((l) => (
+                <button
+                  key={l.key}
+                  onClick={() => updateTypo("lineSpacing", l.key)}
+                  style={{
+                    padding: "5px 14px", borderRadius: 5, fontSize: 13, cursor: "pointer",
+                    fontFamily: "var(--font-sans)",
+                    background: pdfTypo.lineSpacing === l.key ? "var(--bg3)" : "transparent",
+                    border: `1px solid ${pdfTypo.lineSpacing === l.key ? "var(--accent)" : "var(--border)"}`,
+                    color: pdfTypo.lineSpacing === l.key ? "var(--accent)" : "var(--text2)",
+                  }}
+                >{l.label}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Margins */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 8 }}>Margins</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {PDF_MARGINS.map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => updateTypo("margins", m.key)}
+                  style={{
+                    padding: "5px 14px", borderRadius: 5, fontSize: 13, cursor: "pointer",
+                    fontFamily: "var(--font-sans)",
+                    background: pdfTypo.margins === m.key ? "var(--bg3)" : "transparent",
+                    border: `1px solid ${pdfTypo.margins === m.key ? "var(--accent)" : "var(--border)"}`,
+                    color: pdfTypo.margins === m.key ? "var(--accent)" : "var(--text2)",
+                  }}
+                >{m.label}</button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>
