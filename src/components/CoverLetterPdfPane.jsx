@@ -37,9 +37,9 @@ function parseParagraphs(text) {
     .split(/\n\n+/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((text, i) => {
+    .map((para, i) => {
       const labels = ["Opening", "Body", "Body", "Closing"];
-      return { id: i, label: labels[Math.min(i, labels.length - 1)], text };
+      return { id: i, label: labels[Math.min(i, labels.length - 1)], text: para };
     });
 }
 
@@ -187,6 +187,13 @@ ${para.text}`;
   }, [renderFit, currentPage]);
 
   useEffect(() => { compile(text); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (initialText) {
+      setText(buildFullText(initialText, profile, job));
+      setParagraphReview(false);
+    }
+  }, [initialText]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
