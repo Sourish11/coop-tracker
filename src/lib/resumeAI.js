@@ -472,6 +472,7 @@ export async function generateJobResume(resumeData, job, onProgress) {
     return {
       ...applyAISelection(resumeData, selection, job),
       _aiStatus: "tailored",
+      _scores: scores || {},
     };
   } catch (err) {
     console.error("[resumeAI] Pipeline failed — stage or assembly threw unexpectedly. Error:", err?.message || err, "\nStack:", err?.stack);
