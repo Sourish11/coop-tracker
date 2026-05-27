@@ -14,7 +14,7 @@ export function saveCorrectionPairs(pairs) {
 }
 
 export function addCorrectionPair(pairs, pair) {
-  const next = [
+  return [
     {
       id: crypto.randomUUID(),
       timestamp: new Date().toISOString(),
@@ -22,8 +22,6 @@ export function addCorrectionPair(pairs, pair) {
     },
     ...pairs,
   ].slice(0, MAX);
-  saveCorrectionPairs(next);
-  return next;
 }
 
 // Build few-shot examples string for injection into AI prompts.

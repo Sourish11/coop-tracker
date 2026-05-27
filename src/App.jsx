@@ -84,6 +84,10 @@ function AppInner() {
     localStorage.setItem(JOB_RESUMES_KEY, JSON.stringify(jobResumes));
   }, [jobResumes]);
 
+  useEffect(() => {
+    localStorage.setItem("coop_correction_pairs", JSON.stringify(correctionPairs));
+  }, [correctionPairs]);
+
   const setJobResume = (jobId, value) => {
     setJobResumes((prev) => {
       const next = { ...prev };
