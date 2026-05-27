@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import ResumeEditor from "./ResumeEditor";
 
 function getScore(scores, id, type) {
@@ -11,6 +11,7 @@ function getScore(scores, id, type) {
 function BulletDiff({ original, ai, onAccept, onRevert, onEdit }) {
   const [editing, setEditing] = useState(false);
   const [editVal, setEditVal] = useState(ai);
+  useEffect(() => { setEditVal(ai); }, [ai]);
 
   if (editing) {
     return (
@@ -97,11 +98,11 @@ export default function ResumeDiffEditor({
     onChange({ ...jobResume, [section]: updated, isEdited: true });
   };
 
-  const recordBulletEdit = (item, originalBullets, userBullets) => {
+  const recordBulletEdit = (item, originalBullets, userBullets, itemType) => {
     addCorrectionPair?.({
       type: "bullet_edit",
       itemId: item.sourceId || item.id,
-      itemType: "experience",
+      itemType,
       jobId: job.id,
       originalBullets,
       aiBullets: item.bullets,
@@ -125,7 +126,7 @@ export default function ResumeDiffEditor({
     recordInclusionOverride(masterItem, type);
     const cloned = JSON.parse(JSON.stringify(masterItem));
     cloned.sourceId = masterItem.id;
-    cloned.id = `${masterItem.id}_override`;
+    cloned.id = `${masterItem.id}_override_${Date.now()}`;
     onChange({ ...jobResume, [section]: [...(jobResume[section] || []), cloned], isEdited: true });
   };
 
@@ -166,7 +167,7 @@ export default function ResumeDiffEditor({
                     const newBullets = [...item.bullets];
                     newBullets[i] = val;
                     updateItemBullets(section, item.id, newBullets);
-                    recordBulletEdit(item, master?.bullets || [], newBullets);
+                    recordBulletEdit(item, master?.bullets || [], newBullets, type);
                   }}
                 />
               );
