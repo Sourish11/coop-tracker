@@ -214,7 +214,7 @@ function CompanyRow({ company, onToggle, onDelete }) {
   );
 }
 
-export default function Scout({ applications, onScoutAdd }) {
+export default function Scout({ applications, onScoutAdd, resumeData }) {
   const [tab, setTab] = useState('feed');
   const [feedFilter, setFeedFilter] = useState('new');
   const [jobs, setJobs] = useState([]);
