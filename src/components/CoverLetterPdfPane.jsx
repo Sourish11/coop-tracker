@@ -1,0 +1,247 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { pdf } from "@react-pdf/renderer";
+import * as pdfjsLib from "pdfjs-dist";
+import CoverLetterDocument from "../lib/coverLetterPdfDoc";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.mjs",
+  import.meta.url
+).href;
+
+function buildFullText(body, profile, job) {
+  const { name = "", email = "", phone = "", location = "", linkedin = "" } = profile || {};
+  const contactParts = [email, phone, linkedin, location].filter(Boolean).join(" | ");
+  const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const re = [job?.role, job?.company].filter(Boolean).join(" — ");
+
+  // Strip placeholder name and any trailing sincerely/name the AI added
+  let cleanBody = (body || "")
+    .replace(/\[Your Name\]/gi, name)
+    .replace(/\n+(sincerely,?\s*\n+.*)$/i, "")
+    .trim();
+
+  const parts = [];
+  if (name || contactParts) parts.push([name, contactParts].filter(Boolean).join("\n"));
+  parts.push(today);
+  if (re) parts.push(`Re: ${re}`);
+  parts.push(cleanBody);
+  parts.push(`Sincerely,\n\n${name || "[Your Name]"}`);
+
+  return parts.join("\n\n");
+}
+
+export default function CoverLetterPdfPane({ initialText, profile, job, onTextSave }) {
+  const [text, setText] = useState(() => buildFullText(initialText, profile, job));
+  const [pdfUrl, setPdfUrl] = useState(null);
+  const [compiling, setCompiling] = useState(false);
+  const [error, setError] = useState(null);
+  const [numPages, setNumPages] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [splitPct, setSplitPct] = useState(28);
+
+  const debounceRef = useRef(null);
+  const prevUrlRef = useRef(null);
+  const pdfDocRef = useRef(null);
+  const canvasRef = useRef(null);
+  const previewRef = useRef(null);
+  const splitContainerRef = useRef(null);
+  const dragging = useRef(false);
+
+  // --- Drag-to-resize divider ---
+  const onDividerMouseDown = useCallback((e) => {
+    e.preventDefault();
+    dragging.current = true;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (ev) => {
+      if (!dragging.current || !splitContainerRef.current) return;
+      const rect = splitContainerRef.current.getBoundingClientRect();
+      const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+      setSplitPct(Math.min(65, Math.max(20, pct)));
+    };
+
+    const onUp = () => {
+      dragging.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }, []);
+
+  // --- PDF rendering ---
+  const renderFit = useCallback(async (pdfDoc, pageNum) => {
+    if (!pdfDoc || !canvasRef.current || !previewRef.current) return;
+    const page = await pdfDoc.getPage(pageNum || 1);
+    const containerWidth = previewRef.current.clientWidth - 48;
+    const nativeVp = page.getViewport({ scale: 1 });
+    const scale = Math.max(0.5, containerWidth / nativeVp.width);
+    const viewport = page.getViewport({ scale });
+    const canvas = canvasRef.current;
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+  }, []);
+
+  async function compile(t) {
+    setCompiling(true);
+    setError(null);
+    try {
+      const blob = await pdf(<CoverLetterDocument letterText={t} />).toBlob();
+      if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
+      const url = URL.createObjectURL(blob);
+      prevUrlRef.current = url;
+      setPdfUrl(url);
+      const pdfDoc = await pdfjsLib.getDocument(url).promise;
+      pdfDocRef.current = pdfDoc;
+      setNumPages(pdfDoc.numPages);
+      setCurrentPage(1);
+      await renderFit(pdfDoc, 1);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setCompiling(false);
+    }
+  }
+
+  // Re-render when page changes
+  useEffect(() => {
+    if (pdfDocRef.current) renderFit(pdfDocRef.current, currentPage);
+  }, [currentPage, renderFit]);
+
+  // Re-render on container resize (handles window resize and divider drag)
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (pdfDocRef.current) renderFit(pdfDocRef.current, currentPage);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [renderFit, currentPage]);
+
+  useEffect(() => { compile(text); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => compile(text), 900);
+    return () => clearTimeout(debounceRef.current);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => { if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current); }, []);
+
+  function handleDownload() {
+    if (!pdfUrl) return;
+    const slug = (job?.company || "company").replace(/\s+/g, "-").toLowerCase();
+    const a = document.createElement("a");
+    a.href = pdfUrl;
+    a.download = `cover-letter-${slug}.pdf`;
+    a.click();
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden", marginTop: 4 }}>
+      {/* Toolbar */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderBottom: "1px solid var(--border)", background: "var(--bg2)", flexShrink: 0 }}>
+        <span style={{
+          flex: 1, fontSize: 11, fontFamily: "'Space Mono', monospace",
+          color: compiling ? "var(--yellow)" : error ? "var(--red)" : pdfUrl ? "var(--green)" : "var(--text3)",
+        }}>
+          {compiling ? "Rendering…" : error ? "Render error" : pdfUrl ? "PDF ready" : ""}
+        </span>
+        <button className="btn btn-ghost btn-sm" onClick={() => onTextSave?.(text)} style={{ fontSize: 12 }}>
+          Save edits
+        </button>
+        <button className="btn btn-primary btn-sm" onClick={handleDownload} disabled={!pdfUrl} style={{ fontSize: 12 }}>
+          Download PDF
+        </button>
+      </div>
+
+      {/* Split pane */}
+      <div
+        ref={splitContainerRef}
+        style={{ display: "flex", height: "calc(100vh - 260px)", minHeight: 580 }}
+      >
+        {/* Left: editable textarea */}
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          spellCheck={false}
+          style={{
+            width: `${splitPct}%`,
+            height: "100%",
+            resize: "none",
+            border: "none",
+            padding: "20px",
+            background: "var(--bg1)",
+            color: "var(--text)",
+            fontFamily: "'Space Mono', monospace",
+            fontSize: 13,
+            lineHeight: 1.8,
+            outline: "none",
+            flexShrink: 0,
+          }}
+        />
+
+        {/* Draggable divider */}
+        <div
+          onMouseDown={onDividerMouseDown}
+          style={{
+            width: 5,
+            flexShrink: 0,
+            background: "var(--border)",
+            cursor: "col-resize",
+            transition: "background 0.15s",
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = "var(--accent)")}
+          onMouseLeave={(e) => (e.currentTarget.style.background = "var(--border)")}
+        />
+
+        {/* Right: fit-to-width canvas preview */}
+        <div
+          ref={previewRef}
+          style={{ flex: 1, background: "var(--bg3)", overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", padding: "16px 0 24px" }}
+        >
+          {/* Page navigation */}
+          {numPages > 1 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                style={{ padding: "3px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg2)", border: "1px solid var(--border)", color: "var(--text2)", cursor: "pointer", fontFamily: "'Space Mono', monospace" }}
+              >‹</button>
+              <span style={{ fontSize: 11, fontFamily: "'Space Mono', monospace", color: "var(--text2)" }}>
+                {currentPage} / {numPages}
+              </span>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(numPages, p + 1))}
+                disabled={currentPage === numPages}
+                style={{ padding: "3px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg2)", border: "1px solid var(--border)", color: "var(--text2)", cursor: "pointer", fontFamily: "'Space Mono', monospace" }}
+              >›</button>
+            </div>
+          )}
+
+          {error ? (
+            <div style={{ padding: 20, color: "var(--red)", fontSize: 12, fontFamily: "'Space Mono', monospace", whiteSpace: "pre-wrap" }}>
+              {error}
+            </div>
+          ) : compiling && !pdfUrl ? (
+            <div style={{ color: "var(--text3)", fontSize: 13, marginTop: 40 }}>Rendering PDF…</div>
+          ) : null}
+          <canvas
+            ref={canvasRef}
+            style={{
+              display: pdfUrl && !error ? "block" : "none",
+              boxShadow: "0 4px 28px rgba(0,0,0,0.45)",
+              borderRadius: 2,
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
