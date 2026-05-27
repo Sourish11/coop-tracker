@@ -22,7 +22,7 @@ export default function Dashboard({ applications, jobResumes, onSelectJob, onDel
   }, {});
 
   return (
-    <div>
+    <div style={{ padding: "24px" }}>
       <div className="page-header">
         <div>
           <div className="page-title">Applications</div>
@@ -40,92 +40,109 @@ export default function Dashboard({ applications, jobResumes, onSelectJob, onDel
         </div>
       ) : (
         <>
-          {/* Status pipeline */}
-          <div className="section" style={{ overflowX: "auto" }}>
-            <div style={{ display: "flex", gap: 12, minWidth: "fit-content" }}>
-              {STATUSES.slice(0, 5).map((s) => (
-                <div key={s.key} style={{
-                  background: "var(--bg2)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 10,
-                  padding: "14px 20px",
-                  minWidth: 140,
-                  flex: 1,
-                }}>
-                  <div style={{ fontSize: 11, color: "var(--text2)", textTransform: "uppercase", letterSpacing: "0.5px", fontWeight: 700, marginBottom: 8 }}>{s.label}</div>
-                  <div style={{ fontSize: 28, fontWeight: 800, color: s.color, fontFamily: "'Space Mono', monospace" }}>{byStatus[s.key].length}</div>
-                </div>
-              ))}
-            </div>
+          {/* Stats row */}
+          <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+            {STATUSES.slice(0, 5).map((s) => (
+              <div key={s.key} style={{
+                background: "var(--bg2)", border: "1px solid var(--border)", borderRadius: 6,
+                padding: "6px 14px", display: "flex", alignItems: "center", gap: 8,
+              }}>
+                <span style={{ fontSize: 11, color: "var(--text3)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>{s.label}</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: s.color, fontFamily: "var(--font-mono)" }}>{byStatus[s.key].length}</span>
+              </div>
+            ))}
           </div>
 
           {/* Application list */}
-          <div className="section" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {applications.map((app) => (
-              <div
-                key={app.id}
-                className="card"
-                style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 16 }}
-                onClick={() => onSelectJob(app.id)}
-              >
-                {app.logoUrl ? (
-                  <img
-                    src={app.logoUrl}
-                    alt={app.company}
-                    style={{ width: 44, height: 44, borderRadius: 10, objectFit: "contain", background: "#fff", border: "1px solid var(--border)", flexShrink: 0 }}
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                      e.currentTarget.parentElement.querySelector("[data-logo-fallback]").style.display = "flex";
-                    }}
-                  />
-                ) : null}
+          <div>
+            {applications.map((app) => {
+              const resumeDone = !!(jobResumes && jobResumes[app.id]);
+              const coverDone = !!app.coverLetter;
+              const appliedDone = ["applied", "phone_screen", "interview", "offer", "rejected", "withdrawn"].includes(app.status);
+              const isUrgent = app.deadline && (() => {
+                const daysLeft = Math.ceil((new Date(app.deadline) - Date.now()) / 86400000);
+                return daysLeft >= 0 && daysLeft <= 3;
+              })();
+              const status = STATUSES.find((s) => s.key === app.status);
+
+              return (
                 <div
-                  data-logo-fallback=""
+                  key={app.id}
+                  onClick={() => onSelectJob(app.id)}
                   style={{
-                    width: 44, height: 44, borderRadius: 10,
-                    background: "var(--bg3)",
-                    display: app.logoUrl ? "none" : "flex",
-                    alignItems: "center", justifyContent: "center",
-                    fontSize: 18, flexShrink: 0, border: "1px solid var(--border)",
+                    background: "var(--bg2)",
+                    border: `1px solid ${isUrgent ? "var(--yellow)" : "var(--border)"}`,
+                    borderRadius: 8,
+                    padding: "12px 16px",
+                    cursor: "pointer",
+                    marginBottom: 6,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
                   }}
                 >
-                  {app.company?.[0]?.toUpperCase() || "?"}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>{app.role || "Untitled Role"}</div>
-                  <div style={{ color: "var(--text2)", fontSize: 13 }}>{app.company} {app.location ? `· ${app.location}` : ""}</div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-                  {app.deadline && (
-                    <div style={{ fontSize: 11, color: "var(--yellow)", fontFamily: "'Space Mono', monospace" }}>
-                      Due {app.deadline}
+                  {/* Top row */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    {/* Logo */}
+                    <div style={{
+                      width: 36, height: 36, borderRadius: 8, flexShrink: 0,
+                      background: "var(--bg3)", border: "1px solid var(--border)",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: 14, fontWeight: 700, color: "var(--text2)",
+                      overflow: "hidden",
+                    }}>
+                      {app.logoUrl
+                        ? <img src={app.logoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                        : (app.company?.[0]?.toUpperCase() || "?")}
                     </div>
-                  )}
-                  <span className={`status-badge status-${app.status}`}>
-                    {STATUSES.find((s) => s.key === app.status)?.label || app.status}
-                  </span>
-                  <div style={{ fontSize: 11, color: "var(--text3)", fontFamily: "'Space Mono', monospace" }}>
-                    {timeAgo(app.addedAt)}
+
+                    {/* Role + company */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 1, color: "var(--text)" }}>{app.role || "Untitled Role"}</div>
+                      <div style={{ fontSize: 12, color: "var(--text2)" }}>
+                        {app.company}{app.location ? ` · ${app.location}` : ""}
+                      </div>
+                    </div>
+
+                    {/* Right side: deadline, status, time */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                      {app.deadline && (
+                        <span style={{ fontSize: 11, color: isUrgent ? "var(--yellow)" : "var(--text3)", fontFamily: "var(--font-mono)" }}>
+                          {isUrgent ? "⚠ " : ""}Due {app.deadline}
+                        </span>
+                      )}
+                      <span style={{
+                        fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 4,
+                        ...(appliedDone && app.status !== "rejected" && app.status !== "withdrawn"
+                          ? { background: "var(--gradient)", color: "#fff" }
+                          : { border: "1px solid var(--border2)", color: status?.color || "var(--text2)" }
+                        ),
+                      }}>
+                        {status?.label || app.status}
+                      </span>
+                      <span style={{ fontSize: 11, color: "var(--text3)", fontFamily: "var(--font-mono)" }}>{timeAgo(app.addedAt)}</span>
+                      <button
+                        title="Delete"
+                        onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${app.role}" at ${app.company}?`)) onDeleteJob(app.id); }}
+                        style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text3)", padding: "4px 6px", borderRadius: 6, fontSize: 14 }}
+                      >✕</button>
+                    </div>
                   </div>
-                  <button
-                    title="Delete"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (window.confirm(`Delete "${app.role}" at ${app.company}?`)) onDeleteJob(app.id);
-                    }}
-                    style={{
-                      background: "none", border: "none", cursor: "pointer",
-                      color: "var(--text3)", padding: "4px 6px", borderRadius: 6,
-                      fontSize: 15, lineHeight: 1, transition: "color 0.15s",
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.color = "var(--red, #ff6b6b)"}
-                    onMouseLeave={(e) => e.currentTarget.style.color = "var(--text3)"}
-                  >
-                    🗑
-                  </button>
+
+                  {/* Prep progress strip */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div className="prep-strip" style={{ flex: 1 }}>
+                      <div className={`prep-segment${resumeDone ? " done" : ""}`} title="Resume" />
+                      <div className={`prep-segment${coverDone ? " done" : ""}`} title="Cover Letter" />
+                      <div className={`prep-segment${appliedDone ? " done" : ""}`} title="Applied" />
+                    </div>
+                    <div style={{ fontSize: 10, color: "var(--text3)", fontFamily: "var(--font-mono)", flexShrink: 0 }}>
+                      {[resumeDone, coverDone, appliedDone].filter(Boolean).length}/3
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
