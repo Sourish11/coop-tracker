@@ -1,28 +1,6 @@
 import React from "react";
-import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer";
+import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { loadPdfTypography, getPdfMarginValue } from "./pdfTypography";
-
-Font.register({
-  family: "Helvetica",
-  fonts: [
-    { src: "Helvetica" },
-    { src: "Helvetica-Bold", fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: "Times-Roman",
-  fonts: [
-    { src: "Times-Roman" },
-    { src: "Times-Bold", fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: "Courier",
-  fonts: [
-    { src: "Courier" },
-    { src: "Courier-Bold", fontWeight: 700 },
-  ],
-});
 
 export default function CoverLetterDocument({ letterText }) {
   const typo = loadPdfTypography();
