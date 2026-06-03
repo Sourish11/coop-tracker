@@ -1,7 +1,7 @@
 /* global chrome */
 const COOPHUNT_URL = "http://localhost:5173";
 
-function extractHandshakeJob() {
+function extractJob() {
   const text = (sel) => document.querySelector(sel)?.textContent?.trim() ?? "";
   const bodyText = document.body.innerText;
 
@@ -296,12 +296,6 @@ async function init() {
   const companyEl = document.getElementById("job-company");
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const isHandshakeJob = /^https:\/\/(?:app|uc)\.joinhandshake\.com\//.test(tab.url) && /\/\d{5,}/.test(tab.url);
-
-  if (!isHandshakeJob) {
-    statusEl.textContent = "Navigate to a Handshake job page to add it to CoopHunt.";
-    return;
-  }
 
   try {
     const [{ result }] = await chrome.scripting.executeScript({
@@ -328,14 +322,14 @@ async function init() {
     try {
       const [{ result }] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: extractHandshakeJob,
+        func: extractJob,
       });
 
       const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(result)))));
       await chrome.tabs.create({ url: `${COOPHUNT_URL}/?addJob=${encoded}` });
       window.close();
     } catch {
-      statusEl.textContent = "Failed to extract job. Try refreshing the Handshake page.";
+      statusEl.textContent = "Failed to extract job. Try refreshing the page.";
       statusEl.classList.add("error");
       addBtn.innerHTML = "Add to CoopHunt";
       addBtn.disabled = false;
