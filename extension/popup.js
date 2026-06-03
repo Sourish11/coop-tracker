@@ -304,7 +304,7 @@ async function init() {
     });
     if (result.title) {
       titleEl.textContent = result.title;
-      companyEl.textContent = result.company || "Handshake";
+      companyEl.textContent = result.company || "";
       previewEl.style.display = "block";
     }
   } catch { /* preview is optional, ignore failures */ }
