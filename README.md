@@ -1,16 +1,56 @@
-# React + Vite
+# CoopTracker
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A co-op/internship application tracker: a React SPA for managing applications, tailoring resumes and cover letters per job, plus an optional job-board scout server and a browser extension for one-click capture from any job posting page.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Frontend**: React + Vite, all state in `localStorage` (no backend required for core tracking)
+- **AI features** (resume tailoring, cover letter generation, job description parsing): calls a **locally-hosted [Ollama](https://ollama.com)** server — no API key, no data leaves your machine
+- **Scout server** (optional): Node/Express + SQLite (`server/`), polls Greenhouse/Lever job boards for configured companies
+- **Browser extension** (optional): Manifest V3, scrapes job postings from the current page and hands them to the app
 
-## React Compiler
+## Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 1. Frontend
 
-## Expanding the ESLint configuration
+```bash
+npm install
+npm run dev      # http://localhost:5173
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### 2. AI features (Ollama)
+
+Install [Ollama](https://ollama.com) and pull a model:
+
+```bash
+ollama pull llama3.1        # or any model you prefer
+ollama serve                # runs on http://localhost:11434 by default
+```
+
+In the app's Settings, set the model name(s) to use (`coop_ollama_model` for generation, `coop_digest_model` for job description parsing). No cloud API key is needed or supported — everything runs against your local Ollama instance.
+
+### 3. Scout server (optional)
+
+Only needed if you want automatic job-board polling instead of manually pasting job descriptions.
+
+```bash
+cd server
+npm install
+npm start         # http://127.0.0.1:3001, binds to localhost only
+```
+
+Add companies to track via the Scout tab in the app (name, ATS slug, and whether they use Greenhouse or Lever).
+
+### 4. Browser extension (optional)
+
+```
+chrome://extensions → Enable Developer Mode → Load unpacked → select the extension/ directory
+```
+
+The extension runs on any page (broad `<all_urls>` permission, since job postings live on arbitrary company career-page domains) and only reads visible page text/DOM to extract job details — it never executes page content or navigates anywhere on its own. Click its icon on a job posting to scrape and hand the listing to the app.
+
+## Notes on data
+
+- All application/resume data lives in your browser's `localStorage` — nothing is uploaded anywhere.
+- The scout server's SQLite DB and any exported resume/cover-letter PDFs are gitignored and stay local; they are not part of this repo.
+- AI calls go to your local Ollama instance only.
