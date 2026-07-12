@@ -203,7 +203,7 @@ Add to `src/index.css`:
 - [ ] **Step 5: Start dev server and verify fonts loaded**
 
 ```bash
-cd "/home/sourish/Documents/Development/Obsidian/Second Brain/wiki/personal/projects/coop-tracker"
+cd path/to/coop-tracker
 npm run dev
 ```
 
@@ -1687,7 +1687,7 @@ git commit -m "feat: improve Add Job extraction — role, location, deadline, pr
 - [ ] Run `npm run lint` — fix any errors
 
 ```bash
-cd "/home/sourish/Documents/Development/Obsidian/Second Brain/wiki/personal/projects/coop-tracker"
+cd path/to/coop-tracker
 npm run lint
 ```
 
