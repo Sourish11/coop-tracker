@@ -101,7 +101,7 @@ techStack: All explicitly named technologies split by type:
   A technology can appear in both techStack AND skillClusters if it is named AND required.
 
 workAuth: work authorization requirements if mentioned (e.g. "Must be authorized to work in the US — OPT/CPT sponsorship not available"). Empty string if not mentioned.
-compensation: pay rate or salary range if mentioned, e.g. "$25–$35/hr". Empty string if not mentioned.
+compensation: any pay, salary, hourly rate, stipend, or compensation range mentioned — copy the exact dollar amount or range as written (e.g. "$25–$35/hr", "$20/hour", "$50,000/year"). Empty string if not mentioned.
 gpa: GPA requirement if mentioned, e.g. "Minimum 3.0 GPA required". Empty string if not mentioned.
 timeline: work term / internship date range if mentioned, e.g. "Jan 2026 – Apr 2026". Empty string if not mentioned.
 website: the company's official website URL if inferrable from the company name, otherwise "".
@@ -297,8 +297,12 @@ ${rawDescription}`;
             </div>
             <textarea
               className="textarea"
-              style={{ maxHeight: 280, overflowY: "auto", resize: "vertical" }}
-              rows={10}
+              style={{
+                maxHeight: hasIntelligence ? 120 : 280,
+                overflowY: hasIntelligence ? "hidden" : "auto",
+                resize: "vertical",
+              }}
+              rows={hasIntelligence ? 4 : 10}
               value={data.description}
               onChange={(e) => set("description", e.target.value)}
               placeholder="Paste the full job description here…"
@@ -308,7 +312,7 @@ ${rawDescription}`;
 
           {/* Intelligence Preview — visible after AI parse */}
           {hasIntelligence && (
-            <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
+            <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "clip" }}>
               <div style={{
                 padding: "10px 14px", background: "var(--bg2)",
                 borderBottom: "1px solid var(--border)",

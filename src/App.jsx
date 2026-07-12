@@ -52,6 +52,30 @@ function loadJobResumes() {
   return {};
 }
 
+function JobDetailRoute({
+  applications, resumeData, masterResumeText, jobResumes, generatingResumes,
+  setJobResume, updateApplication, deleteApplication, addCorrectionPair,
+}) {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const job = applications.find((a) => a.id === id);
+  if (!job) return <Navigate to="/dashboard" replace />;
+  return (
+    <JobDetail
+      job={job}
+      resumeData={resumeData}
+      masterResume={masterResumeText}
+      jobResume={jobResumes[job.id] || null}
+      isAutoGenerating={generatingResumes.has(job.id)}
+      onSaveJobResume={(value) => setJobResume(job.id, value)}
+      onUpdate={(updates) => updateApplication(job.id, updates)}
+      onDelete={() => deleteApplication(job.id)}
+      onBack={() => navigate("/dashboard")}
+      addCorrectionPair={addCorrectionPair}
+    />
+  );
+}
+
 function AppInner() {
   const navigate = useNavigate();
   const [prefillData, setPrefillData] = useState(readExtensionHandoff);
@@ -157,26 +181,6 @@ function AppInner() {
   const hasResume = hasResumeData(resumeData);
   const masterResumeText = resumeDataToText(resumeData);
 
-  function JobDetailRoute() {
-    const { id } = useParams();
-    const job = applications.find((a) => a.id === id);
-    if (!job) return <Navigate to="/dashboard" replace />;
-    return (
-      <JobDetail
-        job={job}
-        resumeData={resumeData}
-        masterResume={masterResumeText}
-        jobResume={jobResumes[job.id] || null}
-        isAutoGenerating={generatingResumes.has(job.id)}
-        onSaveJobResume={(value) => setJobResume(job.id, value)}
-        onUpdate={(updates) => updateApplication(job.id, updates)}
-        onDelete={() => deleteApplication(job.id)}
-        onBack={() => navigate("/dashboard")}
-        addCorrectionPair={addCorrectionPair}
-      />
-    );
-  }
-
   return (
     <div className="app">
       <nav className="topnav">
@@ -218,7 +222,19 @@ function AppInner() {
                 prefilled={prefillData}
               />
             } />
-            <Route path="/detail/:id" element={<JobDetailRoute />} />
+            <Route path="/detail/:id" element={
+              <JobDetailRoute
+                applications={applications}
+                resumeData={resumeData}
+                masterResumeText={masterResumeText}
+                jobResumes={jobResumes}
+                generatingResumes={generatingResumes}
+                setJobResume={setJobResume}
+                updateApplication={updateApplication}
+                deleteApplication={deleteApplication}
+                addCorrectionPair={addCorrectionPair}
+              />
+            } />
             <Route path="/resume" element={
               <ResumeSetup resumeData={resumeData} onChange={setResumeData} />
             } />

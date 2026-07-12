@@ -12,6 +12,15 @@ dist
 dist-ssr
 *.local
 
+# Local data / secrets — never commit
+server/data/*.db
+server/data/*.db-shm
+server/data/*.db-wal
+resumes/
+texput.*
+.claude/
+.superpowers/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

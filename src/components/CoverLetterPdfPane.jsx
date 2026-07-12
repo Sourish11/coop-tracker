@@ -43,8 +43,25 @@ function parseParagraphs(text) {
     });
 }
 
-function detectWeakness(text) {
-  const vague = ["various", "many", "several", "experience with", "enjoy working", "passionate about", "I am a"];
+const PARA_SCORE_KEYS = [
+  ["hook_strength", "mission_authenticity"],            // Opening (para 0)
+  ["specificity", "narrative_coherence", "ats_alignment"],  // Body 1 (para 1)
+  ["dual_match", "factual_grounding"],                  // Body 2 / Alignment (para 2)
+  ["closing_strength", "word_economy", "tone_voice"],   // Closing (para 3+)
+];
+
+function paraScore(paraIndex, scores) {
+  if (!scores || Object.keys(scores).length === 0) return null;
+  const keys = PARA_SCORE_KEYS[Math.min(paraIndex, PARA_SCORE_KEYS.length - 1)];
+  const vals = keys.map((k) => Number(scores[k])).filter((n) => !isNaN(n) && n > 0);
+  if (!vals.length) return null;
+  return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
+}
+
+function detectWeakness(text, paraIndex, scores) {
+  const aiScore = paraScore(paraIndex, scores);
+  if (aiScore !== null) return aiScore < 6;
+  const vague = ["various", "many", "several", "experience with", "enjoy working", "passionate about", "I am a", "I look forward", "thank you for", "I would love to discuss", "thrilled", "excited about the opportunity"];
   return vague.some((phrase) => text.toLowerCase().includes(phrase.toLowerCase()));
 }
 
@@ -56,7 +73,7 @@ const tabBtnStyle = (active) => ({
   color: active ? "var(--accent)" : "var(--text3)",
 });
 
-export default function CoverLetterPdfPane({ initialText, profile, job, onTextSave }) {
+export default function CoverLetterPdfPane({ initialText, profile, job, scores, critique, onTextSave }) {
   const [text, setText] = useState(() => buildFullText(initialText, profile, job));
   const [pdfUrl, setPdfUrl] = useState(null);
   const [compiling, setCompiling] = useState(false);
@@ -84,12 +101,47 @@ export default function CoverLetterPdfPane({ initialText, profile, job, onTextSa
 
   const rewriteParagraph = async (para) => {
     setRewritingParaId(para.id);
-    const prompt = `Rewrite only this paragraph of a cover letter. Return only the rewritten paragraph — no intro, no explanation, no quotes.
 
-Tone: ${clDefaults.tone}
-Focus: ${clDefaults.focus}
-Job: ${job.role} at ${job.company}
-Current paragraph (${para.label}):
+    const paraGuidance = {
+      Opening: `This is the Mission Hook — the opening paragraph. It must be about the COMPANY first, not the candidate.
+- Start with a specific, non-obvious observation about what ${job.company} is building or the problem they're solving — not generic admiration
+- NEVER start with "I", the candidate's name, "I am applying", or "I am excited/thrilled"
+- Make it company-specific enough that it could not appear in any other cover letter
+- 3–5 sentences, ending with a bridge to why this problem space matters to you personally`,
+      Body: `This is the Proof of Work paragraph — the core of the letter.
+- Use SOAR structure: Situation (specific context) → Obstacle (concrete technical challenge) → Action (what you built/decided) → Result (outcome with metric if available)
+- Name the specific project, technology, and company/lab — no abstract claims
+- Do NOT restate resume bullets verbatim — tell the story behind them
+- Naturally weave in 2–3 key skills from the job description as part of describing actual work
+- Do NOT list skills — integrate them into narrative prose`,
+      Closing: `This is the Close — it must feel earned, not generic.
+- Sentence 1: A callback that references something specific from the opening hook or the proof-of-work story, tying the letter into a complete thought
+- Sentence 2: A concrete next step with the candidate's email — e.g. "I'll follow up in the next week or two — or reach me at [email]"
+- NEVER use: "I look forward to hearing from you", "thank you for your time and consideration", "I would love to discuss how I can contribute", "please feel free to contact me"`,
+    };
+
+    const weaknessContext = critique
+      ? `\n\nCRITIC'S NOTE ON THIS PARAGRAPH TYPE:\nThe overall critique was: "${critique}"\nAddress any weaknesses specific to the ${para.label} paragraph.`
+      : "";
+
+    const prompt = `Rewrite only this single paragraph of a cover letter. Return ONLY the rewritten paragraph — no preamble, no explanation, no quotes, no meta-commentary.
+
+JOB: ${job.role} at ${job.company}
+TONE: ${clDefaults.tone === "confident" ? "assertive and direct — no hedging" : clDefaults.tone === "casual" ? "conversational and warm" : "professional and structured"}
+FOCUS: ${clDefaults.focus === "projects" ? "personal projects over work experience where relevant" : clDefaults.focus === "skills" ? "specific technical skills matching the job" : "career journey and motivation"}
+
+PARAGRAPH TYPE: ${para.label}
+GUIDANCE FOR THIS TYPE:
+${paraGuidance[para.label] || paraGuidance["Body"]}${weaknessContext}
+
+ABSOLUTE RULES — any violation disqualifies the output:
+- NEVER use: "leverage", "passionate", "synergy", "thrilled", "excited about the opportunity", "strong communication skills", "I am a quick learner", "dynamic environment", "results-oriented", "team player"
+- NEVER use: "I look forward to hearing from you", "thank you for your time and consideration", "I would love to discuss"
+- Every claim must be grounded in real experience — do not invent facts
+- No sentence that could appear in any other cover letter — be specific to this candidate and ${job.company}
+- Write entirely in English
+
+CURRENT PARAGRAPH TO REWRITE:
 ${para.text}`;
     try {
       const { callOllama } = await import("../lib/ollama");
@@ -296,7 +348,8 @@ ${para.text}`;
           {paragraphReview ? (
             <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
               {parseParagraphs(text || job.coverLetter).map((para) => {
-                const weak = detectWeakness(para.text);
+                const weak = detectWeakness(para.text, para.id, scores);
+                const pScore = paraScore(para.id, scores);
                 const isRewriting = rewritingParaId === para.id;
                 return (
                   <div key={para.id} style={{
@@ -306,7 +359,8 @@ ${para.text}`;
                   }}>
                     <div style={{ padding: "7px 12px", borderBottom: `1px solid ${weak ? "var(--yellow)" : "var(--green)"}33`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ fontSize: 11, fontWeight: 600, color: weak ? "var(--yellow)" : "var(--green)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                        {para.label} {weak ? "— too vague ⚠" : "✓"}
+                        {para.label} {weak ? "⚠" : "✓"}
+                        {pScore !== null && <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.8 }}>{pScore}/10</span>}
                       </span>
                       <button
                         onClick={() => rewriteParagraph(para)}

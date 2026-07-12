@@ -477,6 +477,7 @@ export async function generateCoverLetter(resumeData, jobResumeData, job, onProg
   let critique = "";
   let strengths = [];
   let passes = 0;
+  let lastScores = {};
 
   for (let i = 0; i < MAX_ITER; i++) {
     passes = i + 1;
@@ -495,10 +496,13 @@ export async function generateCoverLetter(resumeData, jobResumeData, job, onProg
 
     onProgress?.(`Scoring (pass ${passes}/${MAX_ITER})...`);
     const raw = await callOllamaJson(buildScoringPrompt(draft, job));
+    let parsed = null;
+    try { parsed = typeof raw === "string" ? JSON.parse(raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim().replace(/^```(?:json)?\s*([\s\S]*?)```\s*$/m, "$1").trim()) : raw; } catch { /* ignore */ }
     const result = parseScoreResult(raw);
     score = result.overall;
     critique = result.critique;
     strengths = result.strengths;
+    lastScores = parsed?.scores || {};
 
     if (score >= THRESHOLD) break;
   }
@@ -506,5 +510,69 @@ export async function generateCoverLetter(resumeData, jobResumeData, job, onProg
   const belowThreshold = score < THRESHOLD;
   onProgress?.(`Final: ${score}/10${belowThreshold ? " (max passes reached)" : ""}`);
 
-  return { letter: draft, score, passes, belowThreshold };
+  return { letter: draft, score, passes, belowThreshold, critique, scores: lastScores };
+}
+
+// --- Targeted fix for existing letter ---
+
+export async function fixCoverLetter(existingLetter, existingCritique, existingScores, resumeData, jobResumeData, job, onProgress) {
+  const resumeContext = resumeDataToText(jobResumeData || resumeData);
+
+  // Build targeted critique that leads with the lowest-scoring criteria
+  const CRITERION_LABELS = {
+    hook_strength: "Opening hook",
+    mission_authenticity: "Mission authenticity",
+    specificity: "Specificity",
+    narrative_coherence: "Narrative coherence",
+    ats_alignment: "ATS skill alignment",
+    dual_match: "Dual match (you↔them)",
+    closing_strength: "Closing",
+    word_economy: "Word economy",
+    factual_grounding: "Factual grounding",
+    tone_voice: "Tone/voice",
+  };
+
+  const weak = Object.entries(existingScores || {})
+    .map(([k, v]) => ({ key: k, score: Number(v) }))
+    .filter((e) => !isNaN(e.score) && e.score < 7)
+    .sort((a, b) => a.score - b.score);
+
+  const weakSummary = weak.length
+    ? weak.map((e) => `${CRITERION_LABELS[e.key] || e.key}: ${e.score}/10`).join(", ")
+    : "general quality";
+
+  const targetedCritique = [
+    existingCritique,
+    weak.length ? `\n\nPRIORITY FIXES — address these in order (lowest score first): ${weakSummary}.` : "",
+  ].filter(Boolean).join("");
+
+  let draft = existingLetter;
+  let score = 5;
+  let critique = existingCritique || "";
+  let strengths = [];
+  let lastScores = existingScores || {};
+  let passes = 0;
+
+  for (let i = 0; i < 3; i++) {
+    passes = i + 1;
+    onProgress?.(`Fixing weak areas (pass ${passes}/3)...`);
+    draft = cleanLetterOutput(
+      await callOllama(buildRefinementPrompt(draft, targetedCritique, strengths, resumeContext, job, null, null, null))
+    );
+
+    onProgress?.(`Scoring (pass ${passes}/3)...`);
+    const raw = await callOllamaJson(buildScoringPrompt(draft, job));
+    let parsed = null;
+    try { parsed = typeof raw === "string" ? JSON.parse(raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim().replace(/^```(?:json)?\s*([\s\S]*?)```\s*$/m, "$1").trim()) : raw; } catch { /* ignore */ }
+    const result = parseScoreResult(raw);
+    score = result.overall;
+    critique = result.critique;
+    strengths = result.strengths;
+    lastScores = parsed?.scores || {};
+
+    if (score >= THRESHOLD) break;
+  }
+
+  onProgress?.(`Fixed: ${score}/10`);
+  return { letter: draft, score, passes, belowThreshold: score < THRESHOLD, critique, scores: lastScores };
 }

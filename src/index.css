@@ -135,7 +135,7 @@ body {
 
 /* App layout — account for fixed topnav */
 .app { display: flex; flex-direction: column; width: 100%; min-height: 100vh; }
-.app-body { margin-top: 48px; flex: 1; display: flex; }
+.app-body { margin-top: 48px; flex: 1; display: flex; min-height: 0; }
 
 /* Main */
 .main-content { flex: 1; overflow-y: auto; }

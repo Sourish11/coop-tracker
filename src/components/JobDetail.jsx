@@ -5,7 +5,7 @@ import ResumeDiffEditor from "./ResumeDiffEditor";
 import PdfResumePane from "./PdfResumePane";
 import { callOllama, callDigestModel } from "../lib/ollama";
 import { generateJobResume, regenerateItemBullets } from "../lib/resumeAI";
-import { generateCoverLetter } from "../lib/coverLetterAI";
+import { generateCoverLetter, fixCoverLetter } from "../lib/coverLetterAI";
 import CoverLetterPdfPane from "./CoverLetterPdfPane";
 import { hasResumeData } from "../lib/resumeData";
 import { loadCoverLetterDefaults } from "../lib/coverLetterDefaults";
@@ -148,6 +148,7 @@ export default function JobDetail({
   const [resumeProgress, setResumeProgress] = useState(null);
   const [showCoverLetterPdf, setShowCoverLetterPdf] = useState(false);
   const [regeneratingItemId, setRegeneratingItemId] = useState(null);
+  const [resumeView, setResumeView] = useState("diff");
 
   const startGen = (key) => setGenerating((prev) => new Set([...prev, key]));
   const stopGen = (key) => setGenerating((prev) => { const n = new Set(prev); n.delete(key); return n; });
@@ -249,19 +250,43 @@ export default function JobDetail({
     startGen("coverLetter");
     setCoverLetterProgress("Starting...");
     try {
-      const { letter, score, passes, belowThreshold } = await generateCoverLetter(
+      const { letter, score, passes, belowThreshold, critique, scores } = await generateCoverLetter(
         resumeData,
         jobResume || null,
         job,
         (msg) => setCoverLetterProgress(msg),
         loadCoverLetterDefaults()
       );
-      onUpdate({ coverLetter: letter, coverLetterScore: score, coverLetterPasses: passes });
+      onUpdate({ coverLetter: letter, coverLetterScore: score, coverLetterPasses: passes, coverLetterCritique: critique, coverLetterScores: scores });
       setCoverLetterProgress(
         belowThreshold ? `Score ${score}/10 after ${passes} passes — shown anyway` : null
       );
     } catch (e) {
       alert(`Cover letter generation failed: ${e.message}\n\nMake sure Ollama is running.`);
+      setCoverLetterProgress(null);
+    } finally {
+      stopGen("coverLetter");
+    }
+  };
+
+  const handleFixCoverLetter = async () => {
+    if (!job.coverLetter) return;
+    startGen("coverLetter");
+    setCoverLetterProgress("Targeting weak areas...");
+    try {
+      const { letter, score, passes, belowThreshold, critique, scores } = await fixCoverLetter(
+        job.coverLetter,
+        job.coverLetterCritique || "",
+        job.coverLetterScores || {},
+        resumeData,
+        jobResume || null,
+        job,
+        (msg) => setCoverLetterProgress(msg)
+      );
+      onUpdate({ coverLetter: letter, coverLetterScore: score, coverLetterPasses: (job.coverLetterPasses || 0) + passes, coverLetterCritique: critique, coverLetterScores: scores });
+      setCoverLetterProgress(belowThreshold ? `Score ${score}/10 after fix — shown anyway` : null);
+    } catch (e) {
+      alert(`Fix failed: ${e.message}\n\nMake sure Ollama is running.`);
       setCoverLetterProgress(null);
     } finally {
       stopGen("coverLetter");
@@ -826,15 +851,45 @@ Output only the message text (no quotation marks, no labels).`);
 
         {/* Tailored Resume Tab */}
         {activeTab === "resume" && (
-          <ResumeDiffEditor
-            job={job}
-            jobResume={jobResume}
-            resumeData={resumeData}
-            onChange={onSaveJobResume}
-            onRegenerate={handleGenerateResume}
-            addCorrectionPair={addCorrectionPair}
-            isGenerating={isGenerating("jobResume")}
-          />
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                className={`btn btn-sm ${resumeView === "diff" ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => setResumeView("diff")}
+              >
+                Diff View
+              </button>
+              <button
+                className={`btn btn-sm ${resumeView === "pdf" ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => setResumeView("pdf")}
+                disabled={!jobResume}
+              >
+                PDF Preview
+              </button>
+            </div>
+            {resumeView === "diff" ? (
+              <ResumeDiffEditor
+                job={job}
+                jobResume={jobResume}
+                resumeData={resumeData}
+                onChange={onSaveJobResume}
+                onRegenerate={handleGenerateResume}
+                addCorrectionPair={addCorrectionPair}
+                isGenerating={isGenerating("jobResume")}
+              />
+            ) : (
+              <PdfResumePane
+                job={job}
+                jobResume={jobResume}
+                resumeData={resumeData}
+                onChange={onSaveJobResume}
+                onRegenerate={handleGenerateResume}
+                isGenerating={isGenerating("jobResume")}
+                onRegenerateItem={handleRegenerateItem}
+                regeneratingItemId={regeneratingItemId}
+              />
+            )}
+          </div>
         )}
 
         {/* Cover Letter Tab */}
@@ -844,20 +899,49 @@ Output only the message text (no quotation marks, no labels).`);
               <div>
                 <div style={{ fontWeight: 700, marginBottom: 4 }}>Cover Letter</div>
                 {job.coverLetterScore != null && !isGenerating("coverLetter") && (
-                  <div style={{
-                    display: "inline-flex", alignItems: "center", gap: 6,
-                    padding: "3px 10px", borderRadius: 20,
-                    background: job.coverLetterScore >= 8 ? "var(--green)22" : "var(--yellow)22",
-                    border: `1px solid ${job.coverLetterScore >= 8 ? "var(--green)44" : "var(--yellow)44"}`,
-                    color: job.coverLetterScore >= 8 ? "var(--green)" : "var(--yellow)",
-                    fontFamily: "'Space Mono', monospace", fontSize: 11,
-                  }}>
-                    AI Score: {job.coverLetterScore}/10
-                    {job.coverLetterPasses != null && ` • ${job.coverLetterPasses} pass${job.coverLetterPasses !== 1 ? "es" : ""}`}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{
+                      display: "inline-flex", alignItems: "center", gap: 6,
+                      padding: "3px 10px", borderRadius: 20,
+                      background: job.coverLetterScore >= 8 ? "var(--green)22" : "var(--yellow)22",
+                      border: `1px solid ${job.coverLetterScore >= 8 ? "var(--green)44" : "var(--yellow)44"}`,
+                      color: job.coverLetterScore >= 8 ? "var(--green)" : "var(--yellow)",
+                      fontFamily: "'Space Mono', monospace", fontSize: 11,
+                    }}>
+                      AI Score: {job.coverLetterScore}/10
+                      {job.coverLetterPasses != null && ` • ${job.coverLetterPasses} pass${job.coverLetterPasses !== 1 ? "es" : ""}`}
+                    </div>
+                    {job.coverLetterScores && Object.keys(job.coverLetterScores).length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                        {Object.entries(job.coverLetterScores).map(([k, v]) => {
+                          const n = Number(v);
+                          const color = n >= 7 ? "var(--green)" : n >= 5 ? "var(--yellow)" : "var(--red)";
+                          return (
+                            <span key={k} style={{ fontSize: 10, fontFamily: "'Space Mono', monospace", padding: "2px 6px", borderRadius: 3, border: `1px solid ${color}44`, color, background: `${color}11` }}>
+                              {k.replace(/_/g, " ")}: {n}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {job.coverLetterCritique && (
+                      <div style={{ fontSize: 12, color: "var(--text3)", lineHeight: 1.5, padding: "6px 10px", background: "var(--bg2)", borderRadius: 6, border: "1px solid var(--border)" }}>
+                        {job.coverLetterCritique}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
+                {job.coverLetter && job.coverLetterScore != null && job.coverLetterScore < 8 && !isGenerating("coverLetter") && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={handleFixCoverLetter}
+                    style={{ border: "1px solid var(--yellow)66", color: "var(--yellow)", background: "var(--yellow)11" }}
+                  >
+                    ⚡ Fix weak areas
+                  </button>
+                )}
                 <button
                   className="btn btn-primary btn-sm"
                   onClick={handleCoverLetter}
@@ -893,6 +977,8 @@ Output only the message text (no quotation marks, no labels).`);
                     initialText={job.coverLetter}
                     profile={resumeData?.profile}
                     job={job}
+                    scores={job.coverLetterScores}
+                    critique={job.coverLetterCritique}
                     onTextSave={(text) => onUpdate({ coverLetter: text })}
                   />
               </>

@@ -15,6 +15,7 @@ router.post('/companies', (req, res) => {
   const { name, slug, ats_type } = req.body || {};
   if (!name || !slug || !ats_type) return res.status(400).json({ error: 'name, slug, ats_type required' });
   if (!['greenhouse', 'lever'].includes(ats_type)) return res.status(400).json({ error: 'ats_type must be greenhouse or lever' });
+  if (!/^[a-z0-9-]+$/.test(slug.toLowerCase().trim())) return res.status(400).json({ error: 'slug must contain only letters, numbers, and hyphens' });
   try {
     const result = db.prepare('INSERT INTO companies (name, slug, ats_type) VALUES (?, ?, ?)').run(name.trim(), slug.toLowerCase().trim(), ats_type);
     res.json({ id: result.lastInsertRowid, name: name.trim(), slug: slug.toLowerCase().trim(), ats_type, active: 1 });

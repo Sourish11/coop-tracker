@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pdf } from "@react-pdf/renderer";
 import ProfileForm from "./resume/ProfileForm";
 import EducationManager from "./resume/EducationManager";
 import ExperienceManager from "./resume/ExperienceManager";
@@ -7,6 +8,19 @@ import AchievementManager from "./resume/AchievementManager";
 import SkillsManager from "./resume/SkillsManager";
 import LegacyMigration from "./resume/LegacyMigration";
 import { resumeCounts } from "../lib/resumeData";
+import { ResumeDocument, DEFAULT_FONT_OPTIONS } from "../lib/resumePdfDoc.jsx";
+
+function masterToJobResume(resumeData) {
+  const unhide = (arr) => (arr || []).map(x => ({ ...x, _hidden: false }));
+  return {
+    profile: { ...(resumeData.profile || {}) },
+    education: unhide(resumeData.education),
+    experience: unhide(resumeData.experience),
+    projects: unhide(resumeData.projects),
+    achievements: unhide(resumeData.achievements),
+    skills: { ...(resumeData.skills || {}) },
+  };
+}
 
 const SECTIONS = [
   { key: "profile", label: "Profile" },
@@ -19,7 +33,29 @@ const SECTIONS = [
 
 export default function ResumeSetup({ resumeData, onChange }) {
   const [section, setSection] = useState("profile");
+  const [isExporting, setIsExporting] = useState(false);
   const counts = resumeCounts(resumeData);
+
+  const handleDownloadFull = async () => {
+    setIsExporting(true);
+    try {
+      const jobResume = masterToJobResume(resumeData);
+      const blob = await pdf(
+        <ResumeDocument jobResume={jobResume} fontOptions={DEFAULT_FONT_OPTIONS} />
+      ).toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(resumeData.profile?.name || "resume").replace(/\s+/g, "_")}_full.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("Full resume export failed:", e);
+      alert("PDF export failed: " + e.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const update = (key) => (value) => onChange({ ...resumeData, [key]: value });
 
@@ -38,6 +74,14 @@ export default function ResumeSetup({ resumeData, onChange }) {
           <div className="page-title">My Resume</div>
           <div className="page-subtitle">Build your experience database — the AI selects relevant items per job</div>
         </div>
+        <button
+          className="btn btn-primary btn-sm"
+          onClick={handleDownloadFull}
+          disabled={isExporting}
+          title="Download a complete PDF with every entry and all bullets — no page limit"
+        >
+          {isExporting ? <><span className="spinner" /> Generating…</> : "⬇ Download Full Resume PDF"}
+        </button>
       </div>
 
       <div className="section" style={{ maxWidth: 900 }}>

@@ -98,6 +98,25 @@ export default function ResumeDiffEditor({
     onChange({ ...jobResume, [section]: updated, isEdited: true });
   };
 
+  const acceptBullet = (section, item, bulletIdx) => {
+    const accepted = new Set(item._acceptedBulletIndices || []);
+    accepted.add(bulletIdx);
+    const updated = (jobResume[section] || []).map((x) =>
+      x.id === item.id ? { ...x, _acceptedBulletIndices: [...accepted] } : x
+    );
+    onChange({ ...jobResume, [section]: updated, isEdited: true });
+    const master = (resumeData?.[section] || []).find((m) => m.id === (item.sourceId || item.id));
+    addCorrectionPair?.({
+      type: "bullet_accept",
+      itemId: item.sourceId || item.id,
+      itemType: section === "experience" ? "experience" : "project",
+      jobId: job.id,
+      bulletIdx,
+      aiBullet: item.bullets[bulletIdx],
+      originalBullet: master?.bullets?.[bulletIdx] || "",
+    });
+  };
+
   const recordBulletEdit = (item, originalBullets, userBullets, itemType) => {
     addCorrectionPair?.({
       type: "bullet_edit",
@@ -136,6 +155,7 @@ export default function ResumeDiffEditor({
       const label = type === "experience"
         ? `${item.role || ""} — ${item.company || ""}`
         : item.name || "Project";
+      const acceptedIndices = new Set(item._acceptedBulletIndices || []);
 
       return (
         <div key={item.id} style={{
@@ -149,15 +169,17 @@ export default function ResumeDiffEditor({
             {(item.bullets || []).map((aiBullet, i) => {
               const origBullet = master?.bullets?.[i] || master?.bullets?.[0] || "";
               const changed = aiBullet !== origBullet;
-              if (!changed) return (
-                <div key={i} style={{ fontSize: 12, color: "var(--text2)", padding: "3px 0" }}>• {aiBullet}</div>
+              if (!changed || acceptedIndices.has(i)) return (
+                <div key={i} style={{ fontSize: 12, color: acceptedIndices.has(i) ? "var(--green)" : "var(--text2)", padding: "3px 0" }}>
+                  {acceptedIndices.has(i) ? "✓" : "•"} {aiBullet}
+                </div>
               );
               return (
                 <BulletDiff
                   key={i}
                   original={origBullet}
                   ai={aiBullet}
-                  onAccept={() => {/* already accepted — no-op */}}
+                  onAccept={() => acceptBullet(section, item, i)}
                   onRevert={() => {
                     const newBullets = [...item.bullets];
                     newBullets[i] = origBullet;
